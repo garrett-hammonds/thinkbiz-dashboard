@@ -30,8 +30,13 @@ const MODULE_FIELDS = 'id, course_id, title, position';
 const UNIT_SUMMARY_FIELDS = 'id, module_id, course_id, type, title, position, duration_seconds';
 const UNIT_FIELDS = `${UNIT_SUMMARY_FIELDS}, video_url, body_md, pass_mark`;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type LmsMember = Record<string, any> & { id: string };
+// The members row, as far as Learn reads it.
+export interface LmsMember {
+  id: string;
+  is_admin?: boolean | null;
+  club_director?: boolean | null;
+  current_club_id?: string | null;
+}
 
 // ------------------------------------------------------------------
 // Who is asking

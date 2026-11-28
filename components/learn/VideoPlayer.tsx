@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { embedUrl, type ParsedVideo } from '@/lib/lms/video';
 
 // An embedded YouTube / Vimeo video that reports back to the page.
@@ -59,6 +59,8 @@ function loadVimeoApi(): Promise<any> {
   return vimeoApi;
 }
 
+const subscribeToNothing = () => () => {};
+
 const API_TIMEOUT_MS = 8000;
 const POLL_MS = 5000;
 
@@ -80,20 +82,17 @@ export function VideoPlayer({
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   // The embed URL carries the page origin (YouTube's API requires it), which
-  // only exists in the browser — so the iframe is added after mount.
-  const [src, setSrc] = useState<string | null>(null);
+  // only exists in the browser — so the iframe is added once we are on the
+  // client. `start` is frozen at the first render: it is only the resume point.
+  const origin = useSyncExternalStore(subscribeToNothing, () => window.location.origin, () => null);
+  const [start] = useState(startSeconds);
+  const src = origin ? embedUrl(video, start, origin) : null;
 
   // Latest callbacks, read through a ref so the player is set up once.
   const handlers = useRef({ onTime, onEnded, onUnavailable });
   useEffect(() => {
     handlers.current = { onTime, onEnded, onUnavailable };
   });
-
-  useEffect(() => {
-    setSrc(embedUrl(video, startSeconds, window.location.origin));
-    // startSeconds is only the resume point for the first load.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [video.provider, video.id, video.hash]);
 
   useEffect(() => {
     const iframe = iframeRef.current;

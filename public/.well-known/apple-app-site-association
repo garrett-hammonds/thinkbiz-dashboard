@@ -18,6 +18,7 @@
           { "/": "/dashboard*" },
           { "/": "/chat*" },
           { "/": "/directory*" },
+          { "/": "/learn*" },
           { "/": "/log*" },
           { "/": "/profile*" },
           { "/": "/check-in-code*" },
