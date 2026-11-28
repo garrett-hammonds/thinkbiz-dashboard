@@ -14,6 +14,9 @@ import {
   LifeBuoy,
   LineChart,
   Flag,
+  GraduationCap,
+  BookOpenCheck,
+  BarChart3,
 } from "lucide-react";
 
 // Single source of truth for the sidebar navigation. Both the desktop rail and
@@ -99,6 +102,23 @@ export const NAV_ITEMS: NavItem[] = [
     adminMark: true,
   },
   {
+    href: "/dashboard/learning",
+    label: "Learning Progress",
+    icon: BarChart3,
+    section: "manage",
+    gate: "canViewApps",
+    adminMark: true,
+  },
+  {
+    href: "/dashboard/courses",
+    label: "Courses",
+    mobileLabel: "Course Builder",
+    icon: BookOpenCheck,
+    section: "manage",
+    gate: "isAdmin",
+    adminMark: true,
+  },
+  {
     href: "/dashboard/invite-director",
     label: "Invite Director",
     icon: UserPlus,
@@ -120,6 +140,13 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Check-In",
     mobileLabel: "My Check-In Code",
     icon: QrCode,
+    section: "club",
+    gate: "loggedIn",
+  },
+  {
+    href: "/learn",
+    label: "Learn",
+    icon: GraduationCap,
     section: "club",
     gate: "loggedIn",
   },

@@ -14,7 +14,9 @@ const cspDirectives = [
   "default-src 'self'",
   // Next.js injects inline bootstrap scripts; 'unsafe-inline' is required until
   // a nonce-based setup is in place. 'unsafe-eval' is dev-only for React refresh.
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
+  // youtube.com / player.vimeo.com: the player APIs the Learn video player
+  // loads to read playback position and detect the end of a video.
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''} https://www.youtube.com https://player.vimeo.com`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
@@ -23,7 +25,8 @@ const cspDirectives = [
   // Stripe Checkout/Billing portal and Supabase are navigated to, not framed;
   // block anyone framing us.
   "frame-ancestors 'none'",
-  "frame-src https://js.stripe.com https://hooks.stripe.com",
+  // Stripe, plus the embedded course videos in Learn (YouTube / Vimeo).
+  "frame-src https://js.stripe.com https://hooks.stripe.com https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
