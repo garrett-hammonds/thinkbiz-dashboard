@@ -112,7 +112,7 @@ export function UnitExperience({
     (unit.type === 'reading' || !mustFinishFirst || videoEnded || playerUnavailable);
 
   const nextHref = nextId ? `/learn/${courseId}/${nextId}` : `/learn/${courseId}`;
-  const nextLabel = nextId ? 'Next' : 'Back to course';
+  const nextLabel = nextId ? 'Next' : 'Finish';
 
   return (
     <>
@@ -133,7 +133,7 @@ export function UnitExperience({
         ))}
 
       <div className="px-4 sm:px-0">
-        <div className="mt-5 flex items-start justify-between gap-4">
+        <div className="mt-6 flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h1 className="text-2xl font-bold leading-snug text-foreground sm:text-3xl">{unit.title}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{meta}</p>
@@ -149,7 +149,7 @@ export function UnitExperience({
         {unit.type === 'reading' && <div className="mt-6">{children}</div>}
 
         {unit.type === 'quiz' && (
-          <div className="mt-4">
+          <div className="mt-6">
             <QuizRunner
               unitId={unit.id}
               questions={questions}
@@ -167,50 +167,13 @@ export function UnitExperience({
           </p>
         )}
 
-        {/* Complete / previous / next */}
-        <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-gray-200 pt-5">
-          {previousId && (
-            <Link
-              href={`/learn/${courseId}/${previousId}`}
-              className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 font-semibold text-primary transition-colors hover:bg-primary/10"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Previous
-            </Link>
-          )}
-          <div className="ml-auto flex flex-wrap items-center gap-3">
-            {showManualComplete && (
-              <button
-                type="button"
-                onClick={complete}
-                disabled={isPending}
-                aria-busy={isPending}
-                className="inline-flex items-center gap-2 rounded-lg border-2 border-primary px-5 py-2.5 font-semibold text-primary transition-colors hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                {isPending ? 'Saving…' : 'Mark complete'}
-              </button>
-            )}
-            {canGoNext ? (
-              <Link
-                href={nextHref}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-2.5 font-semibold text-white transition-colors hover:bg-secondary focus-visible:outline-primary"
-              >
-                {nextLabel}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            ) : (
-              <span
-                aria-disabled="true"
-                className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg bg-gray-200 px-6 py-2.5 font-semibold text-gray-500"
-              >
-                <Lock className="h-4 w-4" aria-hidden="true" />
-                Next
-              </span>
-            )}
-          </div>
+        {/* Previous / complete / next.
+            On phones this is a bar fixed to the bottom of the screen: the next
+            step is always under the thumb and, having its own surface, never
+            sits on top of the content. From lg up it is an ordinary row. */}
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 lg:static lg:mt-10 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-6">
           {!canGoNext && (
-            <p className="w-full text-right text-sm text-muted-foreground">
+            <p className="mb-2 text-sm text-muted-foreground">
               {unit.type === 'quiz'
                 ? 'Pass this quiz to unlock the next unit.'
                 : unit.type === 'video'
@@ -218,10 +181,53 @@ export function UnitExperience({
                   : 'Mark this reading complete to unlock the next unit.'}
             </p>
           )}
+          <div className="flex items-center gap-3">
+            {previousId && (
+              <Link
+                href={`/learn/${courseId}/${previousId}`}
+                aria-label="Previous unit"
+                className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-gray-200 font-semibold text-primary transition-colors hover:bg-primary/10 lg:border-transparent lg:px-4"
+              >
+                <ArrowLeft className="h-5 w-5 lg:h-4 lg:w-4" aria-hidden="true" />
+                <span className="hidden lg:inline">Previous</span>
+              </Link>
+            )}
+            <div className="flex min-w-0 flex-1 items-center gap-3 lg:ml-auto lg:flex-none">
+              {showManualComplete && (
+                <button
+                  type="button"
+                  onClick={complete}
+                  disabled={isPending}
+                  aria-busy={isPending}
+                  className="inline-flex h-11 min-w-0 flex-[3] items-center justify-center gap-2 whitespace-nowrap rounded-lg border-2 border-primary px-3 font-semibold text-primary transition-colors hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-60 lg:flex-none lg:px-5"
+                >
+                  <CheckCircle2 className="hidden h-4 w-4 shrink-0 lg:block" aria-hidden="true" />
+                  {isPending ? 'Saving…' : 'Mark complete'}
+                </button>
+              )}
+              {canGoNext ? (
+                <Link
+                  href={nextHref}
+                  className="inline-flex h-11 min-w-0 flex-[2] items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-3 font-semibold text-white transition-colors hover:bg-secondary focus-visible:outline-primary lg:flex-none lg:px-6"
+                >
+                  {nextLabel}
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </Link>
+              ) : (
+                <span
+                  aria-disabled="true"
+                  className="inline-flex h-11 min-w-0 flex-[2] cursor-not-allowed items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-gray-200 px-3 font-semibold text-gray-500 lg:flex-none lg:px-6"
+                >
+                  <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Next
+                </span>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Notes / Contents */}
-        <div className="mt-8">
+        <div className="mt-10">
           <div role="tablist" aria-label="Unit tools" className="flex border-b border-gray-200">
             {(
               [
@@ -237,7 +243,7 @@ export function UnitExperience({
                 aria-selected={tab === t.id}
                 aria-controls={`unit-panel-${t.id}`}
                 onClick={() => setTab(t.id)}
-                className={`-mb-px flex-1 border-b-[3px] px-4 py-3 text-sm font-semibold uppercase tracking-wide transition-colors sm:flex-none sm:px-8 ${
+                className={`-mb-px min-h-11 flex-1 border-b-[3px] px-4 py-3 text-sm font-semibold uppercase tracking-wide transition-colors sm:flex-none sm:px-8 ${
                   tab === t.id
                     ? 'border-primary text-foreground'
                     : 'border-transparent text-gray-500 hover:text-foreground'
@@ -247,30 +253,19 @@ export function UnitExperience({
               </button>
             ))}
           </div>
-          <div role="tabpanel" id="unit-panel-notes" aria-labelledby="unit-tab-notes" hidden={tab !== 'notes'} className="pt-5">
+          <div role="tabpanel" id="unit-panel-notes" aria-labelledby="unit-tab-notes" hidden={tab !== 'notes'} className="pt-6">
             <NotesPanel
               unitId={unit.id}
               initialNotes={notes}
               getVideoSeconds={unit.type === 'video' ? () => videoSeconds.current : undefined}
             />
           </div>
-          <div role="tabpanel" id="unit-panel-contents" aria-labelledby="unit-tab-contents" hidden={tab !== 'contents'} className="pt-5">
+          <div role="tabpanel" id="unit-panel-contents" aria-labelledby="unit-tab-contents" hidden={tab !== 'contents'} className="pt-6">
             {contents}
           </div>
         </div>
       </div>
 
-      {/* Round "next" button, in thumb reach on phones. */}
-      {canGoNext && nextId && (
-        <Link
-          href={nextHref}
-          aria-label="Next unit"
-          className="fixed right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-lg transition-colors hover:bg-secondary focus-visible:outline-primary lg:hidden"
-          style={{ bottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
-        >
-          <ArrowRight className="h-6 w-6" aria-hidden="true" />
-        </Link>
-      )}
     </>
   );
 }

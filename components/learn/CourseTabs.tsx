@@ -33,7 +33,7 @@ export function CourseTabs({
               aria-selected={selected}
               aria-controls={`panel-${t.id}`}
               onClick={() => setTab(t.id)}
-              className={`-mb-px flex-1 border-b-[3px] px-4 py-3 text-sm font-semibold uppercase tracking-wide transition-colors sm:flex-none sm:px-8 ${
+              className={`-mb-px min-h-11 flex-1 border-b-[3px] px-4 py-3 text-sm font-semibold uppercase tracking-wide transition-colors sm:flex-none sm:px-8 ${
                 selected
                   ? 'border-primary text-foreground'
                   : 'border-transparent text-gray-500 hover:text-foreground'

@@ -71,11 +71,11 @@ export default async function UnitPage({
   const isComplete = completed.has(unit.id);
 
   return (
-    <main className="mx-auto w-full max-w-4xl pb-28 sm:px-6 sm:py-6 lg:px-8">
-      <div className="px-4 py-3 sm:px-0 sm:pb-4 sm:pt-0">
+    <main className="mx-auto w-full max-w-4xl pb-40 sm:px-6 sm:pt-4 lg:px-8 lg:pb-16">
+      <div className="px-4 py-1 sm:px-0 sm:pb-2 sm:pt-0">
         <Link
           href={`/learn/${course.id}`}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-secondary"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-secondary"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {course.title}

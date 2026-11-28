@@ -138,18 +138,18 @@ export function UnitEditor({
   return (
     <form onSubmit={save} className="space-y-6">
       <div>
-        <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-secondary">
+        <Link href={backHref} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-secondary">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {courseTitle}
         </Link>
-        <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
+        <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <span className="inline-flex items-center rounded-full bg-secondary/10 px-3 py-0.5 text-sm font-medium text-secondary">
               {TYPE_LABEL[unit.type]}
             </span>
-            <h1 className="mt-2 text-3xl font-black leading-tight tracking-tight text-foreground">Edit unit</h1>
+            <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight text-foreground">Edit unit</h1>
           </div>
-          <Link href={`/learn/${courseId}/${unit.id}`} className={outlineButton}>
+          <Link href={`/learn/${courseId}/${unit.id}`} className={`${outlineButton} w-full sm:w-auto`}>
             <Eye className="h-4 w-4" aria-hidden="true" />
             Preview
           </Link>
@@ -214,9 +214,9 @@ export function UnitEditor({
 
         {unit.type === 'reading' && (
           <div className="mt-5">
-            <div className="mb-1 flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
               <label htmlFor="unit-body" className="text-sm font-semibold text-foreground">Reading</label>
-              <button type="button" onClick={() => setShowPreview((v) => !v)} className="text-sm font-semibold text-primary hover:text-secondary">
+              <button type="button" onClick={() => setShowPreview((v) => !v)} className="min-h-11 px-2 text-sm font-semibold text-primary hover:text-secondary">
                 {showPreview ? 'Edit' : 'Preview'}
               </button>
             </div>
@@ -251,31 +251,32 @@ export function UnitEditor({
       </div>
 
       {unit.type === 'quiz' && (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {questions.map((q, index) => (
             <fieldset key={q.key} className={cardClass}>
               <legend className="sr-only">Question {index + 1}</legend>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold leading-normal text-foreground">Question {index + 1}</h2>
-                <div className="flex">
+                <div className="-mr-2 flex items-center">
                   <button type="button" aria-label={`Move question ${index + 1} up`} disabled={index === 0} onClick={() => moveQuestion(index, -1)} className={iconButton}>
                     <ArrowUp className="h-4 w-4" aria-hidden="true" />
                   </button>
                   <button type="button" aria-label={`Move question ${index + 1} down`} disabled={index === questions.length - 1} onClick={() => moveQuestion(index, 1)} className={iconButton}>
                     <ArrowDown className="h-4 w-4" aria-hidden="true" />
                   </button>
+                  <span aria-hidden="true" className="mx-2 h-6 w-px shrink-0 bg-gray-200" />
                   <button type="button" aria-label={`Delete question ${index + 1}`} onClick={() => setQuestions((prev) => prev.filter((x) => x.key !== q.key))} className={`${iconButton} hover:bg-destructive/10 hover:text-destructive`}>
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
-              <div className="mt-4">
+              <div className="mt-5">
                 <label htmlFor={`prompt-${q.key}`} className={labelClass}>Question</label>
                 <textarea id={`prompt-${q.key}`} value={q.prompt} onChange={(e) => patchQuestion(q.key, (x) => ({ ...x, prompt: e.target.value }))} rows={2} maxLength={5000} className={inputClass} />
               </div>
 
-              <div className="mt-4">
+              <div className="mt-5">
                 <label htmlFor={`kind-${q.key}`} className={labelClass}>Answer type</label>
                 <select id={`kind-${q.key}`} value={q.kind} onChange={(e) => setKind(q.key, e.target.value as QuestionKind)} className={`${inputClass} sm:w-auto`}>
                   <option value="single">One correct answer</option>
@@ -283,21 +284,24 @@ export function UnitEditor({
                 </select>
               </div>
 
-              <div className="mt-4">
+              <div className="mt-5">
                 <span className={labelClass}>
                   Options — tick the correct {q.kind === 'single' ? 'answer' : 'answers'}
                 </span>
-                <ul className="space-y-2">
+                <ul className="space-y-3">
                   {q.options.map((o, optionIndex) => (
-                    <li key={o.key} className="flex items-center gap-3">
-                      <input
-                        type={q.kind === 'single' ? 'radio' : 'checkbox'}
-                        name={`correct-${q.key}`}
-                        checked={o.isCorrect}
-                        onChange={(e) => setCorrect(q.key, o.key, e.target.checked)}
-                        aria-label={`Option ${optionIndex + 1} is correct`}
-                        className="h-5 w-5 shrink-0 accent-[var(--color-primary)]"
-                      />
+                    <li key={o.key} className="flex items-center gap-1">
+                      {/* 44px hit area around the 20px control. */}
+                      <label className="-ml-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                        <input
+                          type={q.kind === 'single' ? 'radio' : 'checkbox'}
+                          name={`correct-${q.key}`}
+                          checked={o.isCorrect}
+                          onChange={(e) => setCorrect(q.key, o.key, e.target.checked)}
+                          aria-label={`Option ${optionIndex + 1} is correct`}
+                          className="h-5 w-5 accent-[var(--color-primary)]"
+                        />
+                      </label>
                       <input
                         value={o.label}
                         onChange={(e) =>
@@ -327,7 +331,7 @@ export function UnitEditor({
                   <button
                     type="button"
                     onClick={() => patchQuestion(q.key, (x) => ({ ...x, options: [...x.options, { key: key(), label: '', isCorrect: false }] }))}
-                    className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-secondary"
+                    className="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:text-secondary"
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Add option
@@ -335,7 +339,7 @@ export function UnitEditor({
                 )}
               </div>
 
-              <div className="mt-4">
+              <div className="mt-5">
                 <label htmlFor={`explain-${q.key}`} className={labelClass}>Explanation (optional)</label>
                 <textarea id={`explain-${q.key}`} value={q.explanation} onChange={(e) => patchQuestion(q.key, (x) => ({ ...x, explanation: e.target.value }))} rows={2} maxLength={5000} className={inputClass} />
                 <p className={hintClass}>Shown with the result, after a member submits the quiz.</p>
@@ -350,7 +354,7 @@ export function UnitEditor({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 pt-2">
         <button type="submit" disabled={isPending} aria-busy={isPending} className={primaryButton}>
           {isPending ? 'Saving…' : 'Save unit'}
         </button>

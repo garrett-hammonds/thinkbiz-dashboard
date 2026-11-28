@@ -85,7 +85,7 @@ export function NotesPanel({
         <button
           type="submit"
           disabled={isPending || !draft.trim()}
-          className="mt-2 rounded-lg bg-primary px-5 py-2.5 font-semibold text-white transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-3 min-h-11 rounded-lg bg-primary px-5 py-2.5 font-semibold text-white transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-60"
         >
           Save note
         </button>
@@ -98,7 +98,7 @@ export function NotesPanel({
       )}
 
       {notes.length > 0 && (
-        <ul className="mt-5 space-y-3">
+        <ul className="mt-6 space-y-3">
           {notes.map((note) => (
             <li key={note.id} className="rounded-lg border border-gray-100 bg-slate-50 p-4">
               {editingId === note.id ? (
@@ -114,19 +114,19 @@ export function NotesPanel({
                     maxLength={5000}
                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
                   />
-                  <div className="mt-2 flex gap-2">
+                  <div className="mt-3 flex gap-3">
                     <button
                       type="button"
                       onClick={() => update(note.id)}
                       disabled={isPending || !editText.trim()}
-                      className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-secondary disabled:opacity-60"
+                      className="min-h-11 rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-white hover:bg-secondary disabled:opacity-60"
                     >
                       Save
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="rounded-lg px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-200"
+                      className="min-h-11 rounded-lg px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-200"
                     >
                       Cancel
                     </button>
@@ -142,7 +142,7 @@ export function NotesPanel({
                     )}
                     <p className="whitespace-pre-wrap break-words leading-relaxed text-gray-900">{note.body}</p>
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="-mr-2 -mt-2 flex shrink-0 gap-2">
                     <button
                       type="button"
                       aria-label="Edit note"
@@ -150,7 +150,7 @@ export function NotesPanel({
                         setEditingId(note.id);
                         setEditText(note.body);
                       }}
-                      className="rounded-lg p-2 text-gray-500 hover:bg-gray-200 hover:text-foreground"
+                      className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-200 hover:text-foreground"
                     >
                       <Pencil className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -159,7 +159,7 @@ export function NotesPanel({
                       aria-label="Delete note"
                       onClick={() => remove(note.id)}
                       disabled={isPending}
-                      className="rounded-lg p-2 text-gray-500 hover:bg-destructive/10 hover:text-destructive"
+                      className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 hover:bg-destructive/10 hover:text-destructive"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>

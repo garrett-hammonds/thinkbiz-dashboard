@@ -55,7 +55,7 @@ export function ContentsList({
                 onClick={() => toggle(module.id)}
                 aria-expanded={isOpen}
                 aria-controls={panelId}
-                className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-colors hover:bg-slate-50 sm:px-5"
+                className="flex w-full items-center justify-between gap-4 px-4 py-5 text-left transition-colors hover:bg-slate-50 sm:px-5"
               >
                 <span>
                   <span className="block text-lg font-semibold leading-snug text-foreground">
@@ -72,7 +72,7 @@ export function ContentsList({
               </button>
             </h3>
             {isOpen && (
-              <ul id={panelId} className="pb-2">
+              <ul id={panelId} className="pb-3">
                 {module.units.length === 0 && (
                   <li className="px-5 py-3 text-sm text-muted-foreground">No units yet.</li>
                 )}
@@ -108,7 +108,7 @@ export function ContentsList({
                       </span>
                     </>
                   );
-                  const rowClass = `flex items-start gap-3 px-4 py-3 sm:px-5 ${isCurrent ? 'bg-muted' : ''}`;
+                  const rowClass = `flex min-h-12 items-start gap-3 px-4 py-3 sm:px-5 ${isCurrent ? 'bg-muted' : ''}`;
                   return (
                     <li key={unit.id}>
                       {isLocked ? (

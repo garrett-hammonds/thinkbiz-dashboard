@@ -55,7 +55,7 @@ export default async function LearnPage() {
   const resumeUnit = resume ? firstIncompleteUnit(resume.course, completed) : null;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
       <div className="mb-8">
         <h1 className="text-4xl font-black leading-tight tracking-tight text-foreground">Learn</h1>
         <p className="mt-1 text-sm text-muted-foreground">

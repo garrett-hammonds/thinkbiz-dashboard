@@ -62,22 +62,22 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
   );
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-4xl px-4 pb-16 pt-4 sm:px-6 lg:px-8">
       <Link
         href="/learn"
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-secondary"
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-secondary"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         All courses
       </Link>
 
       {course.status !== 'published' && (
-        <p className="mt-4 rounded-lg border-l-4 border-accent bg-accent/10 px-4 py-3 text-sm text-foreground">
+        <p className="mb-4 mt-2 rounded-lg border-l-4 border-accent bg-accent/10 px-4 py-3 text-sm text-foreground">
           This course is a draft. Only admins can see it until it is published.
         </p>
       )}
 
-      <div className="mt-4 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-card">
+      <div className="mt-2 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-card">
         <CourseCover src={course.cover_image_url} />
         <div className="p-5 sm:p-6">
           <h1 className="text-3xl font-black leading-tight tracking-tight text-foreground sm:text-4xl">
@@ -87,14 +87,14 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
 
           {units.length > 0 && (
             <>
-              <div className="mt-5 flex items-center gap-3">
+              <div className="mt-6 flex items-center gap-3">
                 <ProgressBar percent={progress.percent} label={`${course.title} progress`} />
                 <span className="shrink-0 text-sm font-medium text-gray-500">
                   {progress.done} of {progress.total} complete
                 </span>
               </div>
               {resumeUnit && (
-                <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
                   <Link
                     href={`/learn/${course.id}/${resumeUnit.id}`}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 font-semibold text-white transition-colors duration-200 hover:bg-secondary focus-visible:outline-primary sm:w-auto"
@@ -117,7 +117,7 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
         </div>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-8">
         <CourseTabs
           initial={progress.started ? 'contents' : 'overview'}
           overview={overview}

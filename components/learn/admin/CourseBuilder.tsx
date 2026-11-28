@@ -157,7 +157,7 @@ export function CourseBuilder({ course }: { course: CourseOutline }) {
       <div>
         <Link
           href="/dashboard/courses"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-secondary"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-secondary"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           All courses
@@ -218,13 +218,13 @@ export function CourseBuilder({ course }: { course: CourseOutline }) {
             <div>
               <span className={labelClass}>Cover image</span>
               <CourseCover src={coverUrl || null} className="rounded-lg" />
-              <div className="mt-3 flex flex-wrap items-center gap-3">
+              <div className="mt-4 flex flex-wrap items-center gap-3">
                 <label className={`${outlineButton} cursor-pointer`}>
                   {uploading ? 'Uploading…' : coverUrl ? 'Replace image' : 'Upload image'}
                   <input type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadCover} disabled={uploading} className="sr-only" />
                 </label>
                 {coverUrl && (
-                  <button type="button" onClick={() => setCoverUrl('')} className="text-sm font-semibold text-gray-600 hover:text-destructive">
+                  <button type="button" onClick={() => setCoverUrl('')} className="min-h-11 px-2 text-sm font-semibold text-gray-600 hover:text-destructive">
                     Remove
                   </button>
                 )}
@@ -273,10 +273,10 @@ export function CourseBuilder({ course }: { course: CourseOutline }) {
           Modules split the course into sections. Each unit is a video, a reading or a quiz. Use the arrows to reorder.
         </p>
 
-        <div className="mt-5 space-y-5">
+        <div className="mt-6 space-y-6">
           {course.modules.map((module, moduleIndex) => (
             <div key={module.id} className="rounded-lg border border-gray-200">
-              <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-slate-50 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 bg-slate-50 px-4 py-3">
                 {renaming?.id === module.id ? (
                   <form
                     className="flex min-w-0 flex-1 flex-wrap gap-2"
@@ -295,14 +295,14 @@ export function CourseBuilder({ course }: { course: CourseOutline }) {
                       className={`${inputClass} min-w-[12rem] flex-1`}
                     />
                     <button type="submit" disabled={isPending} className={primaryButton}>Save</button>
-                    <button type="button" onClick={() => setRenaming(null)} className="px-3 font-semibold text-gray-600">Cancel</button>
+                    <button type="button" onClick={() => setRenaming(null)} className="min-h-11 px-3 font-semibold text-gray-600">Cancel</button>
                   </form>
                 ) : (
                   <>
-                    <h3 className="min-w-0 flex-1 text-lg font-semibold leading-snug text-foreground">
+                    <h3 className="w-full min-w-0 text-lg font-semibold leading-snug text-foreground sm:w-auto sm:flex-1">
                       {moduleIndex + 1}. {module.title}
                     </h3>
-                    <div className="flex shrink-0">
+                    <div className="-mr-2 ml-auto flex shrink-0 items-center">
                       <button type="button" aria-label={`Rename module ${module.title}`} onClick={() => setRenaming({ id: module.id, title: module.title })} className={iconButton}>
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -312,6 +312,7 @@ export function CourseBuilder({ course }: { course: CourseOutline }) {
                       <button type="button" aria-label={`Move module ${module.title} down`} disabled={isPending || moduleIndex === course.modules.length - 1} onClick={() => run(() => moveModule(module.id, 'down'))} className={iconButton}>
                         <ArrowDown className="h-4 w-4" aria-hidden="true" />
                       </button>
+                      <span aria-hidden="true" className="mx-2 h-6 w-px shrink-0 bg-gray-200" />
                       <button type="button" aria-label={`Delete module ${module.title}`} onClick={() => setPendingDelete({ kind: 'module', module })} className={`${iconButton} hover:bg-destructive/10 hover:text-destructive`}>
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -322,25 +323,26 @@ export function CourseBuilder({ course }: { course: CourseOutline }) {
 
               <ul className="divide-y divide-gray-100">
                 {module.units.length === 0 && (
-                  <li className="px-4 py-3 text-sm text-muted-foreground">No units yet. Add the first one below.</li>
+                  <li className="px-4 py-4 text-sm text-muted-foreground">No units yet. Add the first one below.</li>
                 )}
                 {module.units.map((unit, unitIndex) => {
                   const Icon = TYPE_ICON[unit.type];
                   const editHref = `/dashboard/courses/${course.id}/units/${unit.id}`;
                   return (
-                    <li key={unit.id} className="flex items-center gap-2 px-4 py-2.5">
+                    <li key={unit.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
                       <Icon className="h-5 w-5 shrink-0 text-secondary" aria-hidden="true" />
-                      <Link href={editHref} className="min-w-0 flex-1 hover:text-secondary">
+                      <Link href={editHref} className="min-w-0 flex-1 py-1 hover:text-secondary">
                         <span className="block break-words font-medium text-foreground">{unit.title}</span>
                         <span className="block text-sm text-muted-foreground">{unitMeta(unit)}</span>
                       </Link>
-                      <div className="flex shrink-0">
+                      <div className="-mr-2 flex w-full shrink-0 items-center justify-end sm:w-auto">
                         <button type="button" aria-label={`Move ${unit.title} up`} disabled={isPending || unitIndex === 0} onClick={() => run(() => moveUnit(unit.id, 'up'))} className={iconButton}>
                           <ArrowUp className="h-4 w-4" aria-hidden="true" />
                         </button>
                         <button type="button" aria-label={`Move ${unit.title} down`} disabled={isPending || unitIndex === module.units.length - 1} onClick={() => run(() => moveUnit(unit.id, 'down'))} className={iconButton}>
                           <ArrowDown className="h-4 w-4" aria-hidden="true" />
                         </button>
+                        <span aria-hidden="true" className="mx-2 h-6 w-px shrink-0 bg-gray-200" />
                         <button type="button" aria-label={`Delete ${unit.title}`} onClick={() => setPendingDelete({ kind: 'unit', unit })} className={`${iconButton} hover:bg-destructive/10 hover:text-destructive`}>
                           <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -361,7 +363,7 @@ export function CourseBuilder({ course }: { course: CourseOutline }) {
         </div>
 
         <form
-          className="mt-5 flex flex-wrap gap-3"
+          className="mt-6 flex flex-wrap gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             run(() => createModule(course.id, newModule), () => setNewModule(''));
@@ -376,7 +378,7 @@ export function CourseBuilder({ course }: { course: CourseOutline }) {
             placeholder="New module title, e.g. Business Basics"
             className={`${inputClass} min-w-[12rem] flex-1`}
           />
-          <button type="submit" disabled={isPending || !newModule.trim()} className={primaryButton}>
+          <button type="submit" disabled={isPending || !newModule.trim()} className={`${primaryButton} w-full sm:w-auto`}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add module
           </button>
@@ -393,7 +395,7 @@ export function CourseBuilder({ course }: { course: CourseOutline }) {
         <button
           type="button"
           onClick={() => setPendingDelete({ kind: 'course' })}
-          className="mt-4 rounded-lg border-2 border-destructive px-5 py-2 font-semibold text-destructive transition-colors hover:bg-destructive hover:text-white"
+          className="mt-5 rounded-lg border-2 border-destructive px-5 py-2 font-semibold text-destructive transition-colors hover:bg-destructive hover:text-white"
         >
           Delete course
         </button>
@@ -426,10 +428,10 @@ export function CourseBuilder({ course }: { course: CourseOutline }) {
             )}
           </p>
           <div className="mt-6 flex justify-end gap-3">
-            <button type="button" onClick={() => setPendingDelete(null)} className="rounded-lg px-4 py-2 font-semibold text-gray-600 hover:bg-muted">
+            <button type="button" onClick={() => setPendingDelete(null)} className="min-h-11 rounded-lg px-4 py-2 font-semibold text-gray-600 hover:bg-muted">
               Cancel
             </button>
-            <button type="button" onClick={confirmDelete} className="rounded-lg bg-destructive px-5 py-2 font-semibold text-white hover:opacity-90">
+            <button type="button" onClick={confirmDelete} className="min-h-11 rounded-lg bg-destructive px-5 py-2 font-semibold text-white hover:opacity-90">
               Delete
             </button>
           </div>
@@ -468,9 +470,9 @@ function AddUnitForm({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-wrap gap-2 border-t border-gray-200 bg-slate-50 px-4 py-3">
+    <form onSubmit={submit} className="flex flex-wrap gap-3 border-t border-gray-200 bg-slate-50 p-4">
       <label htmlFor={`type-${moduleId}`} className="sr-only">Unit type</label>
-      <select id={`type-${moduleId}`} value={type} onChange={(e) => setType(e.target.value as UnitType)} className={`${inputClass} w-auto`}>
+      <select id={`type-${moduleId}`} value={type} onChange={(e) => setType(e.target.value as UnitType)} className={`${inputClass} sm:w-auto`}>
         <option value="video">Video</option>
         <option value="reading">Reading</option>
         <option value="quiz">Quiz</option>
@@ -484,7 +486,7 @@ function AddUnitForm({
         placeholder="New unit title"
         className={`${inputClass} min-w-[12rem] flex-1`}
       />
-      <button type="submit" disabled={disabled || isPending || !title.trim()} className={outlineButton}>
+      <button type="submit" disabled={disabled || isPending || !title.trim()} className={`${outlineButton} w-full sm:w-auto`}>
         <Plus className="h-4 w-4" aria-hidden="true" />
         {isPending ? 'Adding…' : 'Add unit'}
       </button>

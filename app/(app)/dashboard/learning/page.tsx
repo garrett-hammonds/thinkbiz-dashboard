@@ -29,7 +29,7 @@ export default async function LearningProgressPage() {
   const report = await getClubLearningReport(clubId);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
       <div className="mb-8">
         <h1 className="text-4xl font-black leading-tight tracking-tight text-foreground">Learning Progress</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -42,7 +42,7 @@ export default async function LearningProgressPage() {
           No courses have been published yet.
         </p>
       ) : (
-        <ul className="space-y-4">
+        <ul className="space-y-6">
           {report.courses.map((r) => {
             const completedPct = r.memberCount ? Math.round((r.completed / r.memberCount) * 100) : 0;
             return (
@@ -57,13 +57,13 @@ export default async function LearningProgressPage() {
                     </h2>
                     <ChevronRight className="h-5 w-5 shrink-0 text-gray-400" aria-hidden="true" />
                   </div>
-                  <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
                     <Stat label="Started" value={`${r.started} of ${r.memberCount}`} />
                     <Stat label="Completed" value={`${r.completed} of ${r.memberCount}`} />
                     <Stat label="Average progress" value={r.averagePercent === null ? '—' : `${r.averagePercent}%`} />
                     <Stat label="Average quiz score" value={r.averageQuizScore === null ? '—' : `${r.averageQuizScore}%`} />
                   </dl>
-                  <div className="mt-4 flex items-center gap-3">
+                  <div className="mt-5 flex items-center gap-3">
                     <ProgressBar percent={completedPct} label={`Members who completed ${r.course.title}`} />
                     <span className="shrink-0 text-sm font-medium text-gray-500">{completedPct}% completed</span>
                   </div>

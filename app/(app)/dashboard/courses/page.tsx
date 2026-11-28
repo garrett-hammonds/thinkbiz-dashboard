@@ -22,7 +22,7 @@ export default async function CoursesAdminPage({
   const outlines = await getOutlines(await listCourses({ includeDrafts: true }));
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-5xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
       <div className="mb-6">
         <h1 className="text-4xl font-black leading-tight tracking-tight text-foreground">Courses</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -32,10 +32,10 @@ export default async function CoursesAdminPage({
 
       <FlashMessage message={message} />
 
-      <form action={createCourse} className="mb-8 flex flex-wrap gap-3 rounded-xl border border-gray-100 bg-white p-5 shadow-card">
+      <form action={createCourse} className="mb-10 flex flex-wrap gap-3 rounded-xl border border-gray-100 bg-white p-5 shadow-card">
         <label htmlFor="new-course" className="sr-only">New course title</label>
         <input id="new-course" name="title" required maxLength={200} placeholder="New course title" className={`${inputClass} min-w-[12rem] flex-1`} />
-        <SubmitButton pendingLabel="Creating…" className={primaryButton}>
+        <SubmitButton pendingLabel="Creating…" className={`${primaryButton} w-full sm:w-auto`}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           New course
         </SubmitButton>
@@ -57,12 +57,12 @@ export default async function CoursesAdminPage({
             const units = orderedUnits(course);
             const isPublished = course.status === 'published';
             return (
-              <li key={course.id} className="flex items-center gap-3 px-4 py-4 sm:px-5">
+              <li key={course.id} className="flex items-center gap-3 px-4 py-5 sm:px-5">
                 <Link href={`/dashboard/courses/${course.id}`} className="min-w-0 flex-1 hover:text-secondary">
                   <span className="block break-words text-lg font-semibold leading-snug text-foreground">
                     {course.title}
                   </span>
-                  <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <span className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                     <span
                       className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-medium ${
                         isPublished ? 'bg-primary/10 text-primary' : 'bg-accent/20 text-yellow-800'

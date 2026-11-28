@@ -34,20 +34,20 @@ export function ContinueCard({
         </p>
         <Link
           href={`/learn/${courseId}`}
-          className="mt-1 text-2xl font-bold leading-snug text-foreground hover:text-secondary"
+          className="flex min-h-11 items-center text-2xl font-bold leading-snug text-foreground hover:text-secondary"
         >
           {courseTitle}
         </Link>
-        <div className="mt-3 flex items-center gap-3">
+        <div className="mt-4 flex items-center gap-3">
           <ProgressBar percent={percent} label={`${courseTitle} progress`} />
           <span className="shrink-0 text-sm font-medium text-gray-500">{percent}% complete</span>
         </div>
-        <p className="mt-4 text-sm text-muted-foreground">Up next</p>
+        <p className="mt-5 text-sm text-muted-foreground">Up next</p>
         <p className="font-semibold text-foreground">{nextUnit.title}</p>
         <p className="text-sm text-muted-foreground">{unitMeta(nextUnit)}</p>
         <Link
           href={`/learn/${courseId}/${nextUnit.id}`}
-          className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 font-semibold text-white transition-colors duration-200 hover:bg-secondary focus-visible:outline-primary sm:self-start"
+          className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 font-semibold text-white transition-colors duration-200 hover:bg-secondary focus-visible:outline-primary sm:self-start"
         >
           <Play className="h-5 w-5" aria-hidden="true" />
           Resume learning

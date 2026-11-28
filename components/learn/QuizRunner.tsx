@@ -97,7 +97,7 @@ export function QuizRunner({
           <button
             type="button"
             onClick={retry}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg border-2 border-primary px-5 py-2.5 font-semibold text-primary transition-colors hover:bg-primary hover:text-white"
+            className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg border-2 border-primary px-5 py-2.5 font-semibold text-primary transition-colors hover:bg-primary hover:text-white"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             {result.passed ? 'Retake quiz' : 'Try again'}
@@ -116,7 +116,7 @@ export function QuizRunner({
         </p>
       )}
 
-      <form onSubmit={submit} className="mt-6 space-y-8">
+      <form onSubmit={submit} className="mt-8 space-y-10">
         {questions.map((question, index) => {
           const marked = byQuestion.get(question.id);
           const selected = marked ? marked.selectedOptionIds : answers[question.id] || [];
@@ -136,7 +136,7 @@ export function QuizRunner({
 
               {marked && (
                 <p
-                  className={`ml-8 mt-2 inline-flex items-center gap-1.5 text-sm font-semibold ${
+                  className={`mt-3 inline-flex sm:ml-8 items-center gap-1.5 text-sm font-semibold ${
                     marked.correct ? 'text-primary' : 'text-destructive'
                   }`}
                 >
@@ -149,7 +149,7 @@ export function QuizRunner({
                 </p>
               )}
 
-              <div className="ml-8 mt-3 space-y-2">
+              <div className="mt-4 space-y-3 sm:ml-8">
                 {question.options.map((option) => {
                   const isSelected = selected.includes(option.id);
                   const isAnswer = marked?.correctOptionIds.includes(option.id) ?? false;
@@ -165,7 +165,7 @@ export function QuizRunner({
                   return (
                     <label
                       key={option.id}
-                      className={`flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-colors ${tone}`}
+                      className={`flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-colors ${tone}`}
                     >
                       <input
                         type={question.kind === 'single' ? 'radio' : 'checkbox'}
@@ -190,7 +190,7 @@ export function QuizRunner({
               </div>
 
               {marked?.explanation && (
-                <p className="ml-8 mt-3 rounded-lg bg-muted px-4 py-3 text-sm leading-relaxed text-gray-700">
+                <p className="mt-4 rounded-lg bg-muted sm:ml-8 px-4 py-3 text-sm leading-relaxed text-gray-700">
                   {marked.explanation}
                 </p>
               )}
@@ -214,7 +214,7 @@ export function QuizRunner({
               {isPending ? 'Marking…' : 'Submit answers'}
             </button>
             {!allAnswered && (
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-3 text-sm text-muted-foreground">
                 {answeredCount} of {questions.length} answered
               </p>
             )}
