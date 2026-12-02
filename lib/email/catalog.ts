@@ -4,6 +4,7 @@ import {
   chatBlockEmail,
   chatMentionEmail,
   chatReportEmail,
+  memberAppOnboardingEmail,
   memberInviteEmail,
   newApplicationEmail,
   passwordResetEmail,
@@ -76,6 +77,18 @@ export const EMAIL_CATALOG: CatalogEmail[] = [
     optOut: 'Always sent (it is how the new member gets in)',
     source: 'app/actions/approveApplication.ts',
     render: () => applicationApprovedEmail({ firstName: 'Jordan', url: SAMPLE_LINK }),
+  },
+  {
+    id: 'member-app-onboarding',
+    name: 'Mobile app onboarding',
+    audience: 'Members',
+    recipients: 'The new member',
+    trigger:
+      'A new member sets their first password. Sent once per member (members.app_email_sent_at), so later password resets never re-send it.',
+    optOut: 'Always sent, once',
+    source: 'lib/notifications/memberApp.ts (called from app/update-password/actions.ts)',
+    render: () =>
+      memberAppOnboardingEmail({ firstName: 'Jordan', dashboardUrl: `${SAMPLE_SITE}/dashboard`, webUrl: SAMPLE_SITE }),
   },
   {
     id: 'member-invite',
