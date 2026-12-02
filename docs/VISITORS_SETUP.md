@@ -80,19 +80,28 @@ await supabase.from('visitors').insert({
 `visited_on` defaults to the current date; pass it explicitly if you want the
 meeting date the visitor registered for.
 
-## 5. Sending the welcome email on *every* insert (optional follow-up)
+## 5. Welcome email on *every* insert (database webhook)
 
-The welcome email currently fires from the in-app check-in action, so direct
-inserts (the pre-registration form in §4) won't trigger it. To send on **any**
-insert into `visitors` regardless of source, move the trigger into the database:
+The welcome email is sent by one dispatcher, `lib/notifications/visitor.ts`,
+which is triggered from two places:
 
-1. Add a Supabase **Database Webhook** on `INSERT` to `public.visitors` that
-   POSTs to an app route (e.g. `/api/visitors/welcome`), guarded by a shared
-   secret header — mirror the existing chat webhook (`CHAT_WEBHOOK_SECRET`).
-2. That route validates the secret, then calls the same `visitorWelcomeEmail`
-   template + `sendEmail()` already used here. Skip rows where `email IS NULL`
-   and, if you want to avoid double-sends, have the in-app action stop sending
-   once the webhook is live (or de-dupe on a `welcomed_at` column).
+- the public check-in action (`app/visit/[clubId]/submitVisitor.ts`), right
+  after it inserts the row, so check-ins work with no extra setup; and
+- `POST /api/webhooks/visitor-created`, the target of a Supabase **Database
+  Webhook** on `public.visitors` INSERT, so rows written any other way (such as
+  the pre-registration form in section 4) are welcomed too.
 
-This keeps the email logic in one template and makes "new visitor enters the
-database" the literal trigger for the email, no matter which form wrote the row.
+The dispatcher claims each row atomically through `visitors.welcomed_at`
+(migration `20261202000100_visitor_welcomed_at.sql`), so both triggers can fire
+without a double send. It also skips an address that was already welcomed in
+the last 24 hours, and rows with no email.
+
+To set up the webhook (**Database -> Webhooks** in Supabase):
+
+- Table: `public.visitors`, Events: **Insert**
+- HTTP Request, **POST** to `https://app.thinkbiz.solutions/api/webhooks/visitor-created`
+- HTTP header: `x-webhook-secret: <CHAT_WEBHOOK_SECRET>` (the same secret as the
+  chat webhook)
+
+Apply the migration before deploying this code: without `welcomed_at` the
+dispatcher cannot claim rows and no welcome email is sent.
