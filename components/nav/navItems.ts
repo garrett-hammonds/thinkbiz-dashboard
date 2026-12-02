@@ -17,6 +17,7 @@ import {
   GraduationCap,
   BookOpenCheck,
   BarChart3,
+  Mail,
 } from "lucide-react";
 
 // Single source of truth for the sidebar navigation. Both the desktop rail and
@@ -114,6 +115,14 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Courses",
     mobileLabel: "Course Builder",
     icon: BookOpenCheck,
+    section: "manage",
+    gate: "isAdmin",
+    adminMark: true,
+  },
+  {
+    href: "/dashboard/emails",
+    label: "Emails",
+    icon: Mail,
     section: "manage",
     gate: "isAdmin",
     adminMark: true,
