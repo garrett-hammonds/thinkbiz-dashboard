@@ -12,7 +12,30 @@ export interface RenderedEmail {
 }
 
 const BRAND = 'ThinkBiz Solutions';
-const PRIMARY = '#1a73e8';
+
+// Brand palette, from the marketing site's tailwind.config.ts. Email clients
+// ignore CSS variables and most <style> rules, so every colour is inlined.
+const INK = '#04283a'; // headings, footer band
+const SECONDARY = '#086788'; // buttons and links (the site's primary button)
+const TEAL = '#21bdc8'; // top bar, bullets, quote rule
+const YELLOW = '#f0c808'; // heading accent, footer link
+const CREAM = '#f8f3e8'; // page background, quote fill
+const CREAM_LINE = '#efe7d6';
+const BODY_TEXT = '#22323c';
+const MUTED_TEXT = '#5b6b75';
+// Kept for existing callers: inline links use the brand link colour.
+const PRIMARY = SECONDARY;
+
+const FONT = "Lato,'Helvetica Neue',Helvetica,Arial,sans-serif";
+
+// Absolute, hosted logo. Email clients block relative URLs and most strip SVG,
+// so this is a PNG (3x for sharp retina rendering) served from the dashboard's
+// public/ folder. Always the production host so mail sent from any environment
+// still shows the logo.
+const ASSET_BASE = 'https://app.thinkbiz.solutions';
+const LOGO_URL = `${ASSET_BASE}/email/thinkbiz-logo.png`;
+const WEBSITE_URL = 'https://www.thinkbiz.solutions';
+const TAGLINE = 'Business Networking That Works for You';
 
 function escapeHtml(value: string): string {
   return value
@@ -23,32 +46,83 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-// Shared shell: heading, body paragraphs, and a call-to-action button.
-// `footer` overrides the default account-settings footnote — used by emails to
-// non-members (e.g. visitors), for whom "notifications on your account" is wrong.
-function layout(opts: { heading: string; paragraphs: string[]; ctaLabel: string; ctaUrl: string; footer?: string }): string {
+// A brand-coloured bullet for the hand-built lists in the paragraphs below.
+const BULLET = `<span style="color:${TEAL};font-weight:900;">&bull;</span>`;
+
+// A quoted chat message (or other user text), shown as a cream callout with a
+// teal rule. Pass already-escaped HTML. Returned as a block, not a paragraph.
+function quote(html: string): Block {
+  return {
+    block: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;">
+          <tr><td style="background:${CREAM};border-left:4px solid ${TEAL};border-radius:0 8px 8px 0;padding:14px 18px;font-family:${FONT};font-size:15px;line-height:1.6;color:${BODY_TEXT};font-style:italic;">${html}</td></tr>
+        </table>`,
+  };
+}
+
+// A paragraph is HTML text wrapped in <p>; a Block is raw HTML placed as is.
+type Block = { block: string };
+type Paragraph = string | Block;
+
+// Shared branded shell: logo header, heading, body, call-to-action button and
+// footer band. Table layout with inline styles so it holds up in Gmail,
+// Outlook and Apple Mail. `footer` overrides the default account-settings
+// footnote, used by emails to non-members (e.g. visitors), for whom
+// "notifications on your account" is wrong.
+function layout(opts: { heading: string; paragraphs: Paragraph[]; ctaLabel: string; ctaUrl: string; footer?: string }): string {
   const body = opts.paragraphs
-    .map((p) => `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#333;">${p}</p>`)
-    .join('');
+    .map((p) =>
+      typeof p === 'string'
+        ? `<p style="margin:0 0 16px;font-family:${FONT};font-size:16px;line-height:1.65;color:${BODY_TEXT};">${p}</p>`
+        : p.block,
+    )
+    .join('\n        ');
   const footer = opts.footer
     ?? `You're receiving this because notifications are enabled on your ${BRAND} account. You can change this anytime in your profile settings.`;
   return `<!DOCTYPE html>
-<html>
-  <body style="margin:0;background:#f1f5f9;padding:24px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;border:1px solid #e2e8f0;">
-      <tr><td style="padding:32px;">
-        <h1 style="margin:0 0 20px;font-size:20px;color:#0f172a;">${escapeHtml(opts.heading)}</h1>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="supported-color-schemes" content="light" />
+    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet" />
+    <style>
+      @media only screen and (max-width: 600px) {
+        .tb-pad { padding-left: 24px !important; padding-right: 24px !important; }
+        .tb-h1 { font-size: 22px !important; }
+      }
+    </style>
+  </head>
+  <body style="margin:0;padding:0;background:${CREAM};">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${CREAM};">
+      <tr><td align="center" style="padding:32px 12px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid ${CREAM_LINE};border-radius:14px;overflow:hidden;">
+          <tr><td style="height:6px;line-height:6px;font-size:0;background:${TEAL};">&nbsp;</td></tr>
+          <tr><td class="tb-pad" style="padding:28px 40px 22px;border-bottom:1px solid ${CREAM_LINE};">
+            <a href="${WEBSITE_URL}" style="text-decoration:none;"><img src="${LOGO_URL}" width="180" height="50" alt="${BRAND}" style="display:block;border:0;outline:none;width:180px;height:auto;max-width:180px;font-family:${FONT};font-size:20px;font-weight:900;color:${SECONDARY};" /></a>
+          </td></tr>
+          <tr><td class="tb-pad" style="padding:36px 40px 36px;">
+            <h1 class="tb-h1" style="margin:0 0 14px;font-family:${FONT};font-size:26px;line-height:1.25;font-weight:900;color:${INK};">${escapeHtml(opts.heading)}</h1>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;"><tr><td style="width:48px;height:4px;line-height:4px;font-size:0;background:${YELLOW};border-radius:2px;">&nbsp;</td></tr></table>
         ${body}
-        <p style="margin:24px 0 0;">
-          <!-- escapeHtml (not encodeURI): ctaUrl is already a fully-formed,
-               percent-encoded URL from URLSearchParams. encodeURI would re-escape
-               its '%' characters (e.g. next=%2F... → next=%252F...), corrupting
-               query params — that double-encoding once sent password-reset links
-               to /dashboard instead of /update-password. escapeHtml only makes the
-               URL safe inside the href attribute and leaves the encoding intact. -->
-          <a href="${escapeHtml(opts.ctaUrl)}" style="display:inline-block;background:${PRIMARY};color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 24px;border-radius:8px;">${escapeHtml(opts.ctaLabel)}</a>
-        </p>
-        <p style="margin:28px 0 0;font-size:12px;color:#94a3b8;">${escapeHtml(footer)}</p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 4px;">
+              <tr><td align="center" bgcolor="${SECONDARY}" style="background:${SECONDARY};border-radius:8px;">
+                <!-- escapeHtml (not encodeURI): ctaUrl is already a fully-formed,
+                     percent-encoded URL from URLSearchParams. encodeURI would re-escape
+                     its '%' characters (e.g. next=%2F... → next=%252F...), corrupting
+                     query params — that double-encoding once sent password-reset links
+                     to /dashboard instead of /update-password. escapeHtml only makes the
+                     URL safe inside the href attribute and leaves the encoding intact. -->
+                <a href="${escapeHtml(opts.ctaUrl)}" style="display:inline-block;padding:14px 28px;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:8px;">${escapeHtml(opts.ctaLabel)}&nbsp;&rarr;</a>
+              </td></tr>
+            </table>
+          </td></tr>
+          <tr><td class="tb-pad" style="padding:26px 40px 28px;background:${INK};">
+            <p style="margin:0 0 2px;font-family:${FONT};font-size:15px;font-weight:900;color:#ffffff;">${BRAND}</p>
+            <p style="margin:0 0 14px;font-family:${FONT};font-size:13px;color:#a5e6ea;">${TAGLINE} &middot; <a href="${WEBSITE_URL}" style="color:${YELLOW};text-decoration:none;font-weight:700;">thinkbiz.solutions</a></p>
+            <p style="margin:0;font-family:${FONT};font-size:12px;line-height:1.55;color:#9db4c0;">${escapeHtml(footer)}</p>
+          </td></tr>
+        </table>
       </td></tr>
     </table>
   </body>
@@ -149,10 +223,10 @@ export function chatMentionEmail(opts: {
   return {
     subject: `${opts.authorName} mentioned you in #${opts.channelName}`,
     html: layout({
-      heading: `${escapeHtml(opts.authorName)} mentioned you`,
+      heading: `${opts.authorName} mentioned you`,
       paragraphs: [
         `In <strong>#${escapeHtml(opts.channelName)}</strong>:`,
-        `<span style="color:#475569;">${escapeHtml(opts.snippet)}</span>`,
+        quote(escapeHtml(opts.snippet)),
       ],
       ctaLabel: 'Open chat',
       ctaUrl: opts.url,
@@ -177,7 +251,7 @@ export function chatReportEmail(opts: {
       heading: 'A chat message was reported',
       paragraphs: [
         `A member reported a message from <strong>${escapeHtml(opts.reportedName)}</strong> in ${escapeHtml(opts.where)} for <strong>${escapeHtml(opts.reason)}</strong>.`,
-        opts.snippet ? `<span style="color:#475569;">${escapeHtml(opts.snippet)}</span>` : '',
+        opts.snippet ? quote(escapeHtml(opts.snippet)) : '',
         `Please review it within 24 hours: remove the message, suspend the member from chat, or dismiss the report.`,
       ].filter(Boolean),
       ctaLabel: 'Review report',
@@ -239,10 +313,10 @@ export function visitorWelcomeEmail(opts: { firstName?: string; clubName?: strin
       paragraphs: [
         `It was great having you${escapeHtml(name)} at ${club}. We'd love to see you again at a future meeting.`,
         `<strong>${BRAND}</strong> is a community of business owners who help each other grow through trusted referrals, weekly accountability, and a supportive network. As a member you get:`,
-        `&bull; A dedicated seat in your club's referral network<br/>` +
-          `&bull; Weekly meetings to build relationships and pass business<br/>` +
-          `&bull; Member directory, group chat, and your activity dashboard<br/>` +
-          `&bull; The accountability and connections to grow your business`,
+        `${BULLET} A dedicated seat in your club's referral network<br/>` +
+          `${BULLET} Weekly meetings to build relationships and pass business<br/>` +
+          `${BULLET} Member directory, group chat, and your activity dashboard<br/>` +
+          `${BULLET} The accountability and connections to grow your business`,
         `If that sounds like a fit, you can apply for membership below — and either way, come join us at the next meeting.`,
       ],
       ctaLabel: 'Learn about membership',
@@ -286,7 +360,7 @@ export function memberAppOnboardingEmail(opts: { firstName?: string; dashboardUr
         `Download it, then sign in with the same email and password you use for your membership.`,
         storeButton(APP_STORE_URL, 'Download on the App Store') + storeButton(GOOGLE_PLAY_URL, 'Get it on Google Play'),
         `<strong>A good first week in the app:</strong><br/>` +
-          steps.map(([title, body]) => `&bull; <strong>${title}</strong> ${body}`).join('<br/>'),
+          steps.map(([title, body]) => `${BULLET} <strong>${title}</strong> ${body}`).join('<br/>'),
         `As you log each week, Success Tracking adds up what your membership has produced: revenue closed from member referrals, visitors, one-to-ones, and members thanked, with trends for the last 12 months.`,
         `Prefer a computer? The same tools are at <a href="${escapeHtml(opts.webUrl)}" style="color:${PRIMARY};">${escapeHtml(webHost)}</a>.`,
       ],
