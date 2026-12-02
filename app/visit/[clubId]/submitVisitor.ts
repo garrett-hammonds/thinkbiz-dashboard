@@ -2,8 +2,8 @@
 
 import { headers } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
-import { sendEmail } from '@/lib/email/client';
-import { visitorWelcomeEmail } from '@/lib/email/templates';
+import { randomUUID } from 'crypto';
+import { dispatchVisitorWelcome } from '@/lib/notifications/visitor';
 import { firstLengthError } from '@/utils/validation';
 import { verifyCaptcha } from '@/lib/captcha';
 import { checkRateLimit } from '@/lib/rateLimit';
@@ -112,8 +112,13 @@ export async function submitVisitorAction(formData: VisitorFormData, captchaToke
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
   );
 
+  // The id is chosen here so the welcome email can be dispatched for this row
+  // afterwards: the anon role can insert visitors but cannot read them back.
+  const visitorId = randomUUID();
+
   const { error } = await supabase.from('visitors').insert([
     {
+      id: visitorId,
       club_id: formData.clubId,
       first_name: formData.firstName.trim(),
       last_name: formData.lastName.trim() || null,
@@ -150,18 +155,10 @@ export async function submitVisitorAction(formData: VisitorFormData, captchaToke
 
     await forwardToFormspree(formData, clubName);
 
-    // Only when the visitor left an email. sendEmail() is itself a no-op when
-    // RESEND_API_KEY / EMAIL_FROM aren't configured, so this is safe either way.
-    const visitorEmail = formData.email.trim();
-    if (visitorEmail) {
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-      const welcome = visitorWelcomeEmail({
-        firstName: formData.firstName.trim() || undefined,
-        clubName: clubName || undefined,
-        applyUrl: `${siteUrl}/apply`,
-      });
-      await sendEmail({ to: visitorEmail, ...welcome });
-    }
+    // Welcome email (only when the visitor left an email). The same dispatcher
+    // runs from the visitors INSERT webhook; it claims the row atomically, so
+    // whichever fires first sends and the other no-ops.
+    await dispatchVisitorWelcome(visitorId);
   } catch (followUpError) {
     console.error('[submitVisitor] visitor follow-up failed:', followUpError);
   }
