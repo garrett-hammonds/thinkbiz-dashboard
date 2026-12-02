@@ -3,6 +3,7 @@
 import { createClient } from '@/utils/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { sendMemberAppOnboardingEmail } from '@/lib/notifications/memberApp';
 
 export async function updateUserPassword(formData: FormData) {
   const password = formData.get('password') as string;
@@ -35,6 +36,10 @@ export async function updateUserPassword(formData: FormData) {
   if (error) {
     redirect(`/update-password?message=${encodeURIComponent(error.message)}`);
   }
+
+  // First password for a new member: send the mobile app onboarding email.
+  // Sends once per member (resets are a no-op) and never throws.
+  await sendMemberAppOnboardingEmail(user.id);
 
   // Keep the member signed in and drop them straight into the app. The dashboard
   // routes them on to onboarding (if their profile isn't complete) and then to
