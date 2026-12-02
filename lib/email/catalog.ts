@@ -1,0 +1,165 @@
+import 'server-only';
+import {
+  applicationApprovedEmail,
+  chatBlockEmail,
+  chatMentionEmail,
+  chatReportEmail,
+  memberInviteEmail,
+  newApplicationEmail,
+  passwordResetEmail,
+  visitorWelcomeEmail,
+  weeklyLogReminderEmail,
+  type RenderedEmail,
+} from './templates';
+
+// Catalog of every automated email the dashboard sends, for the admin Emails
+// page (/dashboard/emails). Each entry renders its real template with sample
+// data, so the preview always matches what goes out. Nothing here sends mail.
+//
+// Adding a new email: add its template to templates.ts, wire the send, then add
+// one entry below (render it with realistic sample data, never a real member).
+
+export type EmailAudience = 'Members' | 'Directors & admins' | 'Visitors' | 'Applicants';
+
+export interface CatalogEmail {
+  id: string;
+  name: string;
+  audience: EmailAudience;
+  // Who receives it, in plain words.
+  recipients: string;
+  // What causes it to send.
+  trigger: string;
+  // Whether members can turn it off in notification settings.
+  optOut: string;
+  // Where the send happens, for whoever needs to change it.
+  source: string;
+  render: () => RenderedEmail;
+}
+
+const SAMPLE_SITE = 'https://app.thinkbiz.solutions';
+const SAMPLE_LINK = `${SAMPLE_SITE}/auth/confirm?token=sample`;
+
+export const EMAIL_CATALOG: CatalogEmail[] = [
+  {
+    id: 'visitor-welcome',
+    name: 'Visitor thank-you',
+    audience: 'Visitors',
+    recipients: 'The visitor who checked in',
+    trigger:
+      'A new visitor row is created, from the /visit check-in form or any other insert (Supabase webhook). Sent once per row, and skipped if the same email was welcomed recently.',
+    optOut: 'Always sent (visitors have no account)',
+    source: 'lib/notifications/visitor.ts',
+    render: () =>
+      visitorWelcomeEmail({ firstName: 'Jordan', clubName: 'ThinkBiz Tulsa', applyUrl: `${SAMPLE_SITE}/apply` }),
+  },
+  {
+    id: 'new-application',
+    name: 'New membership application',
+    audience: 'Directors & admins',
+    recipients: 'Directors of the chosen club, plus all admins',
+    trigger: 'Someone submits the membership application at /apply.',
+    optOut: 'Recipients can turn off "Application updates" emails',
+    source: 'app/apply/submitApplication.ts',
+    render: () =>
+      newApplicationEmail({
+        applicantName: 'Jordan Ellis',
+        clubName: 'ThinkBiz Tulsa',
+        url: `${SAMPLE_SITE}/dashboard/applications`,
+      }),
+  },
+  {
+    id: 'application-approved',
+    name: 'Application approved',
+    audience: 'Applicants',
+    recipients: 'The approved applicant',
+    trigger: 'A director or admin approves an application. The button is their sign-in link to set a password.',
+    optOut: 'Always sent (it is how the new member gets in)',
+    source: 'app/actions/approveApplication.ts',
+    render: () => applicationApprovedEmail({ firstName: 'Jordan', url: SAMPLE_LINK }),
+  },
+  {
+    id: 'member-invite',
+    name: 'Member invitation',
+    audience: 'Members',
+    recipients: 'The invited member or director',
+    trigger:
+      'A director or admin clicks "Resend invite" on the roster, a director accepts a director invite, or a member with no login uses Forgot password.',
+    optOut: 'Always sent',
+    source: 'app/actions/resendInvite.ts, app/director-invite/acceptDirectorInvite.ts, app/forgot-password/actions.ts',
+    render: () => memberInviteEmail({ firstName: 'Jordan', url: SAMPLE_LINK }),
+  },
+  {
+    id: 'password-reset',
+    name: 'Password reset',
+    audience: 'Members',
+    recipients: 'The member who asked',
+    trigger: 'A member with a login submits the Forgot password form.',
+    optOut: 'Always sent',
+    source: 'app/forgot-password/actions.ts',
+    render: () => passwordResetEmail({ url: SAMPLE_LINK }),
+  },
+  {
+    id: 'weekly-log-reminder',
+    name: 'Weekly log reminder',
+    audience: 'Members',
+    recipients: 'Active members with no weekly log in the last 7 days',
+    trigger: 'Scheduled every Friday at 14:00 UTC (8 AM Central in winter, 9 AM in summer).',
+    optOut: 'Members can turn off "Weekly log reminders" emails',
+    source: 'app/api/cron/weekly-log-reminder/route.ts',
+    render: () => weeklyLogReminderEmail({ firstName: 'Jordan', url: `${SAMPLE_SITE}/log` }),
+  },
+  {
+    id: 'chat-mention',
+    name: 'Chat mention',
+    audience: 'Members',
+    recipients: 'Each member @mentioned in the message',
+    trigger: 'A chat message mentions a member. Members who are not mentioned get a push notification only.',
+    optOut: 'Members can turn off "Chat messages & mentions" emails',
+    source: 'lib/notifications/chat.ts',
+    render: () =>
+      chatMentionEmail({
+        authorName: 'Sam Rivera',
+        channelName: 'general',
+        snippet: '@Jordan can you share the referral list from Tuesday?',
+        url: `${SAMPLE_SITE}/chat`,
+      }),
+  },
+  {
+    id: 'chat-report',
+    name: 'Chat message reported',
+    audience: 'Directors & admins',
+    recipients: "The reported member's club directors, plus all admins",
+    trigger: 'A member reports a chat message.',
+    optOut: 'Always sent (App Store moderation rules)',
+    source: 'app/actions/chatSafety.ts',
+    render: () =>
+      chatReportEmail({
+        reportedName: 'Sam Rivera',
+        reason: 'Spam',
+        where: '#general',
+        snippet: 'Check out this limited offer at example.com',
+        url: `${SAMPLE_SITE}/dashboard/chat-reports`,
+      }),
+  },
+  {
+    id: 'chat-block',
+    name: 'Member blocked in chat',
+    audience: 'Directors & admins',
+    recipients: "The blocked member's club directors, plus all admins (never the blocked member)",
+    trigger: 'A member blocks another member in chat.',
+    optOut: 'Always sent (App Store moderation rules)',
+    source: 'app/actions/chatSafety.ts',
+    render: () =>
+      chatBlockEmail({
+        blockerName: 'Jordan Ellis',
+        blockedName: 'Sam Rivera',
+        at: new Date('2026-12-01T15:30:00Z'),
+        profileUrl: `${SAMPLE_SITE}/directory/sample`,
+        reportsUrl: `${SAMPLE_SITE}/dashboard/chat-reports`,
+      }),
+  },
+];
+
+export function findCatalogEmail(id: string | undefined): CatalogEmail {
+  return EMAIL_CATALOG.find((e) => e.id === id) ?? EMAIL_CATALOG[0];
+}

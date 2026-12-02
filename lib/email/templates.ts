@@ -198,9 +198,14 @@ export function chatBlockEmail(opts: {
   profileUrl: string;
   reportsUrl: string;
 }): RenderedEmail {
+  // dateStyle/timeStyle can't be combined with timeZoneName (it throws
+  // "Invalid option"), so spell the date and time parts out.
   const when = opts.at.toLocaleString('en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
     timeZone: 'America/Chicago',
     timeZoneName: 'short',
   });
