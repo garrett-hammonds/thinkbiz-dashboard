@@ -1,5 +1,6 @@
 import 'server-only';
 import { Resend } from 'resend';
+import { UNSUBSCRIBE_MAILTO } from './templates';
 
 // Lazily construct the client so a missing key during build doesn't crash the
 // app — notifications are best-effort and sending is guarded by isEmailEnabled().
@@ -40,6 +41,8 @@ export async function sendEmail(message: EmailMessage): Promise<boolean> {
       subject: message.subject,
       html: message.html,
       text: message.text,
+      // Lets Gmail, Outlook and Apple Mail show their own Unsubscribe button.
+      headers: { 'List-Unsubscribe': `<${UNSUBSCRIBE_MAILTO}>` },
     });
     if (error) {
       console.error('[email] Resend send failed:', error);
@@ -75,6 +78,8 @@ export async function sendEmailDiagnostic(message: EmailMessage): Promise<EmailD
       subject: message.subject,
       html: message.html,
       text: message.text,
+      // Lets Gmail, Outlook and Apple Mail show their own Unsubscribe button.
+      headers: { 'List-Unsubscribe': `<${UNSUBSCRIBE_MAILTO}>` },
     });
     if (error) {
       return { ok: false, from, error: (error.message || String(error)).slice(0, 300) };
