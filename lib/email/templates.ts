@@ -251,3 +251,50 @@ export function visitorWelcomeEmail(opts: { firstName?: string; clubName?: strin
       `Either way, come join us at the next meeting!`,
   };
 }
+
+// Mobile app onboarding email. Sent once, right after a new member sets their
+// first password (lib/notifications/memberApp.ts). Copy follows the marketing
+// site's brand voice: no contractions, no em dashes. Store links match the
+// website's src/lib/mobile-app.ts.
+const APP_STORE_URL = 'https://apps.apple.com/us/app/thinkbiz/id6814689852';
+const GOOGLE_PLAY_URL = 'https://play.google.com/store/apps/details?id=solutions.thinkbiz.app';
+
+export function memberAppOnboardingEmail(opts: { firstName?: string; dashboardUrl: string; webUrl: string }): RenderedEmail {
+  const name = opts.firstName ? `, ${opts.firstName}` : '';
+  const webHost = opts.webUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const storeButton = (href: string, label: string) =>
+    `<a href="${escapeHtml(href)}" style="display:inline-block;background:#000000;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:10px 18px;border-radius:8px;margin:0 8px 8px 0;">${label}</a>`;
+  const steps: [string, string][] = [
+    ['Log your week.', 'It takes about a minute: visitors brought, one-to-ones, referrals given, and a thank-you for business you closed.'],
+    ['Choose your notifications.', 'Get chat messages and weekly log reminders by push, email, both, or not at all. Set this in your profile.'],
+    ['Find your check-in code.', 'Open My Check-In Code from the menu before your next meeting.'],
+    ['Search the member directory.', 'Find the right person to refer in any ThinkBiz club across Oklahoma and beyond, by club, area, or profession.'],
+    ['Say hello in chat.', 'Message your club channel or one member directly. Referrals do not wait for the next meeting.'],
+    ['Start a course.', 'How to Run and Grow Your Club is waiting in Learn, included with your membership.'],
+  ];
+  return {
+    subject: 'Get the ThinkBiz app on your phone',
+    html: layout({
+      heading: 'Your membership, on your phone',
+      paragraphs: [
+        `Welcome to ${BRAND}${escapeHtml(name)}. Every member gets the ThinkBiz app for iPhone and Android. It keeps your referrals, your club, and your results in one place between meetings.`,
+        `Download it, then sign in with the same email and password you use for your membership.`,
+        storeButton(APP_STORE_URL, 'Download on the App Store') + storeButton(GOOGLE_PLAY_URL, 'Get it on Google Play'),
+        `<strong>A good first week in the app:</strong><br/>` +
+          steps.map(([title, body]) => `&bull; <strong>${title}</strong> ${body}`).join('<br/>'),
+        `As you log each week, Success Tracking adds up what your membership has produced: revenue closed from member referrals, visitors, one-to-ones, and members thanked, with trends for the last 12 months.`,
+        `Prefer a computer? The same tools are at <a href="${escapeHtml(opts.webUrl)}" style="color:${PRIMARY};">${escapeHtml(webHost)}</a>.`,
+      ],
+      ctaLabel: 'Open your dashboard',
+      ctaUrl: opts.dashboardUrl,
+      footer: `You are receiving this because you are a member of ${BRAND}. Questions about the app? Ask your club director.`,
+    }),
+    text:
+      `Welcome to ${BRAND}${name}. Every member gets the ThinkBiz app for iPhone and Android. It keeps your referrals, your club, and your results in one place between meetings.\n\n` +
+      `Download it, then sign in with the same email and password you use for your membership.\n` +
+      `App Store: ${APP_STORE_URL}\nGoogle Play: ${GOOGLE_PLAY_URL}\n\n` +
+      `A good first week in the app:\n` +
+      steps.map(([title, body]) => `- ${title} ${body}`).join('\n') +
+      `\n\nPrefer a computer? The same tools are at ${opts.webUrl}.\n\nOpen your dashboard: ${opts.dashboardUrl}`,
+  };
+}
