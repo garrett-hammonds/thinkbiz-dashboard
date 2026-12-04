@@ -425,3 +425,98 @@ export function memberAppOnboardingEmail(opts: { firstName?: string; dashboardUr
       `\n\nPrefer a computer? The same tools are at ${opts.webUrl}.\n\nOpen your dashboard: ${opts.dashboardUrl}`, false),
   };
 }
+
+// Profile completion email. Sent once, 3 days after a new member sets their
+// password (app/api/cron/profile-nudge -> lib/notifications/profileNudge.ts),
+// and only when their profile still has gaps or the app has not been seen on
+// their phone. It follows the app welcome email above, so it lists only what
+// is still missing and repeats the store links only when the app is missing.
+// Brand voice: no contractions, no em dashes.
+export interface ProfileGapItem {
+  label: string;
+  why: string;
+}
+
+function checklist(items: ProfileGapItem[]): Block {
+  const rows = items
+    .map(
+      (g) => `<tr>
+            <td width="34" valign="top" style="width:34px;padding:0 0 14px;">
+              <div style="width:22px;height:22px;border:2px solid ${TEAL};border-radius:6px;background:#ffffff;font-size:0;line-height:0;">&nbsp;</div>
+            </td>
+            <td valign="top" style="padding:0 0 14px;font-family:${FONT};">
+              <p style="margin:0;font-size:16px;font-weight:900;line-height:1.4;color:${INK};">${escapeHtml(g.label)}</p>
+              <p style="margin:2px 0 0;font-size:14px;line-height:1.5;color:${MUTED_TEXT};">${escapeHtml(g.why)}</p>
+            </td>
+          </tr>`,
+    )
+    .join('\n          ');
+  return {
+    block: `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 12px;background:${CREAM};border-radius:12px;">
+          <tr><td style="padding:20px 20px 6px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          ${rows}
+            </table>
+          </td></tr>
+        </table>`,
+  };
+}
+
+export function profileCompletionEmail(opts: {
+  firstName?: string;
+  gaps: ProfileGapItem[];
+  hasApp: boolean;
+  profileUrl: string;
+}): RenderedEmail {
+  const greeting = opts.firstName ? `Hi ${opts.firstName},` : 'Hi there,';
+  const gaps = opts.gaps;
+  const count = gaps.length;
+  const storeButton = (href: string, label: string) =>
+    `<a href="${escapeHtml(href)}" style="display:inline-block;background:#000000;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:10px 18px;border-radius:8px;margin:0 8px 8px 0;">${label}</a>`;
+
+  const subject = count
+    ? `Your ThinkBiz profile is almost ready`
+    : `One more step: get the ThinkBiz app`;
+  const heading = count ? 'Finish your member profile' : 'Get the app on your phone';
+  const intro = count
+    ? `Your profile is how members across ThinkBiz decide who to refer. Members with a full profile are easier to find in the directory and easier to recommend. Here ${count === 1 ? 'is the one thing' : `are the ${count} things`} still missing from yours:`
+    : `Your profile looks great. The last step is putting ThinkBiz on your phone so referrals, chat, and your weekly log are always with you.`;
+  const appBlock = opts.hasApp
+    ? []
+    : [
+        count
+          ? `<strong>Do not have the app yet?</strong> It is the fastest way to finish. Download it, sign in with your membership email and password, and tap My Account in the menu.`
+          : `Download it, then sign in with the same email and password you use for your membership.`,
+        storeButton(APP_STORE_URL, 'Download on the App Store') + storeButton(GOOGLE_PLAY_URL, 'Get it on Google Play'),
+      ];
+  const paragraphs: Paragraph[] = [
+    escapeHtml(greeting),
+    intro,
+    ...(count ? [checklist(gaps)] : []),
+    ...(count ? [`It takes about five minutes.${opts.hasApp ? ' Open the app and tap My Account in the menu, or use the button below.' : ''}`] : []),
+    ...appBlock,
+  ];
+
+  const textGaps = gaps.map((g) => `[ ] ${g.label}: ${g.why}`).join('\n');
+  const textApp = opts.hasApp
+    ? ''
+    : `\n\n${count ? 'Do not have the app yet? It is the fastest way to finish. Download it, sign in with your membership email and password, and tap My Account in the menu.' : 'Download it, then sign in with the same email and password you use for your membership.'}\nApp Store: ${APP_STORE_URL}\nGoogle Play: ${GOOGLE_PLAY_URL}`;
+
+  return {
+    subject,
+    html: layout({
+      heading,
+      paragraphs,
+      ctaLabel: count ? 'Finish my profile' : 'Open your dashboard',
+      ctaUrl: opts.profileUrl,
+      footer: `You are receiving this because you recently joined ${BRAND}. This is a one-time reminder. Questions? Ask your club director.`,
+    }),
+    text: textFooter(
+      `${greeting}\n\n${intro}` +
+        (count ? `\n\n${textGaps}\n\nIt takes about five minutes.` : '') +
+        textApp +
+        `\n\n${count ? 'Finish my profile' : 'Open your dashboard'}: ${opts.profileUrl}`,
+      false,
+    ),
+  };
+}

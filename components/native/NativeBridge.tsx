@@ -14,6 +14,7 @@ import {
   PREF_PUSH_TOKEN,
 } from '@/lib/native/bridge';
 import { enrollNativePush, ensurePushChannel, syncNativeToken } from '@/lib/native/push';
+import { markAppSeen } from '@/app/actions/appSeen';
 
 // Mounted once from the root layout. In a browser it renders nothing and does
 // nothing. Inside the Capacitor shell it wires the native events the pages
@@ -32,6 +33,20 @@ export default function NativeBridge() {
     const handles: Array<{ remove(): Promise<void> | void }> = [];
     const root = document.documentElement;
     root.dataset.native = platform();
+
+    // Tell the server this member has the app (throttled server-side). The
+    // profile completion email uses it to skip the "download the app" ask.
+    // On the sign-in page there is no session yet, so the call is a no-op and
+    // the next launch or return to the foreground records it.
+    void markAppSeen().catch(() => undefined);
+    const seenApp = getPlugin('App');
+    if (seenApp) {
+      Promise.resolve(
+        seenApp.addListener('appStateChange', ({ isActive }) => {
+          if (isActive) void markAppSeen().catch(() => undefined);
+        }),
+      ).then((h) => handles.push(h));
+    }
 
     // Chrome: dark status-bar icons on our light header, splash away as soon
     // as we have painted.
