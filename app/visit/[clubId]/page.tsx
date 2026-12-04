@@ -31,6 +31,7 @@ export default async function VisitPage({
     .from('clubs')
     .select('name, display_name')
     .eq('id', clubId)
+    .is('archived_at', null)
     .maybeSingle();
 
   if (!club) {

@@ -182,6 +182,7 @@ export async function getDirectoryClubs(): Promise<DirectoryClub[]> {
   const { data } = await admin
     .from('clubs')
     .select('id, name, display_name, area, city')
+    .is('archived_at', null)
     .order('name');
 
   return (data as DirectoryClub[] | null) || [];
