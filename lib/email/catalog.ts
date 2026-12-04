@@ -8,10 +8,12 @@ import {
   memberInviteEmail,
   newApplicationEmail,
   passwordResetEmail,
+  profileCompletionEmail,
   visitorWelcomeEmail,
   weeklyLogReminderEmail,
   type RenderedEmail,
 } from './templates';
+import { profileGaps } from '@/lib/profile/completeness';
 
 // Catalog of every automated email the dashboard sends, for the admin Emails
 // page (/dashboard/emails). Each entry renders its real template with sample
@@ -89,6 +91,29 @@ export const EMAIL_CATALOG: CatalogEmail[] = [
     source: 'lib/notifications/memberApp.ts (called from app/update-password/actions.ts)',
     render: () =>
       memberAppOnboardingEmail({ firstName: 'Jordan', dashboardUrl: `${SAMPLE_SITE}/dashboard`, webUrl: SAMPLE_SITE }),
+  },
+  {
+    id: 'profile-completion',
+    name: 'Finish your profile',
+    audience: 'Members',
+    recipients: 'A new member whose profile has gaps or who has not opened the app',
+    trigger:
+      'Daily at 9 AM Central, 3 days after a new member sets their password. Sent once per member (members.profile_email_sent_at). Lists only the profile fields still empty, and adds the app store links only if the member has not opened the app (members.app_last_seen_at or a push token). Skipped when nothing is missing.',
+    optOut: 'Always sent, once',
+    source: 'lib/notifications/profileNudge.ts (app/api/cron/profile-nudge)',
+    render: () =>
+      profileCompletionEmail({
+        firstName: 'Jordan',
+        gaps: profileGaps({
+          company_name: 'Ellis Roofing',
+          title: 'Owner',
+          bio: 'Residential roofing in Tulsa.',
+          core_skills: ['Roofing'],
+          website_url: 'https://example.com',
+        }),
+        hasApp: false,
+        profileUrl: `${SAMPLE_SITE}/profile`,
+      }),
   },
   {
     id: 'member-invite',
