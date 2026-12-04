@@ -16,7 +16,8 @@ export default async function InviteDirectorPage() {
 
   const { data: clubs } = await supabase
     .from('clubs')
-    .select(CLUB_PICKER_FIELDS);
+    .select(CLUB_PICKER_FIELDS)
+    .is('archived_at', null);
 
   return (
       <main className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-12">

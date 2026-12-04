@@ -43,16 +43,20 @@ export default async function AppLayout({
     // go out together instead of one after the other.
     const [clubsResult, unread, selectedClubId] = await Promise.all([
       isAdmin
-        ? supabase.from("clubs").select("id, name, display_name").order("name")
+        ? supabase.from("clubs").select("id, name, display_name, archived_at").order("name")
         : null,
       getChatUnreadTotal(supabase),
       isAdmin ? getSelectedClubId() : null,
     ]);
     if (clubsResult) {
-      switcherClubs = (clubsResult.data ?? []).map((c) => ({
-        id: c.id,
-        label: c.display_name || c.name,
-      }));
+      // Archived clubs stay reachable for admins (their remaining members
+      // still need managing), labeled and listed after the active clubs.
+      switcherClubs = [...(clubsResult.data ?? [])]
+        .sort((a, b) => Number(!!a.archived_at) - Number(!!b.archived_at))
+        .map((c) => ({
+          id: c.id,
+          label: `${c.display_name || c.name}${c.archived_at ? " (archived)" : ""}`,
+        }));
       activeClubId = selectedClubId;
     }
     chatUnread = unread;

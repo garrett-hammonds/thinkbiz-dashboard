@@ -30,7 +30,7 @@ export default function ApplyPage() {
     useEffect(() => {
         const fetchClubs = async () => {
             const supabase = createClient();
-            const { data, error } = await supabase.from('clubs').select(CLUB_PICKER_FIELDS);
+            const { data, error } = await supabase.from('clubs').select(CLUB_PICKER_FIELDS).is('archived_at', null);
             if (data) {
                 setClubs(sortClubOptions(data as ClubPickerOption[]));
             } else if (error) {
