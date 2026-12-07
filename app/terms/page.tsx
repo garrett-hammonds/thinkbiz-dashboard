@@ -5,7 +5,7 @@ export const dynamic = 'force-static';
 
 export const metadata: Metadata = {
   title: 'Terms of Use — ThinkBiz',
-  description: 'The terms under which ThinkBiz Solutions members use the ThinkBiz web and mobile app.',
+  description: 'The terms under which ThinkBiz Solutions members use the ThinkBiz website at app.thinkbiz.solutions and the ThinkBiz app on Google Play.',
   robots: { index: true, follow: true },
 };
 
@@ -13,8 +13,8 @@ export default function TermsPage() {
   return (
     <DocPage
       title="Terms of Use"
-      intro="Using the ThinkBiz app means you agree to the points below. They are short on purpose."
-      updated="September 30, 2026"
+      intro="Using the ThinkBiz app means you agree to the points below. They are short on purpose. These terms apply to the ThinkBiz website at app.thinkbiz.solutions and the ThinkBiz app on Google Play."
+      updated="December 7, 2026"
     >
       <section>
         <h2>Who may use it</h2>
