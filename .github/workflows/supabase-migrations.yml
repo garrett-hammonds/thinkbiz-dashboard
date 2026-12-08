@@ -1,0 +1,42 @@
+name: Apply Supabase migrations
+
+# Applies new files in supabase/migrations to production when they land on main.
+# Merging the PR is the approval. Runs only on main, never on pull requests,
+# so the database secret is not exposed to forks of this public repo.
+#
+# One-time setup: add a repository secret named SUPABASE_DB_URL with the
+# Session pooler connection string (Supabase dashboard > Connect), password filled in.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-migrations
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Show pending migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: supabase db push --dry-run --db-url "$SUPABASE_DB_URL"
+
+      - name: Apply migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: supabase db push --db-url "$SUPABASE_DB_URL"
