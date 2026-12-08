@@ -1,6 +1,6 @@
 import 'server-only';
 import { createAdminClient } from '@/utils/supabase/admin';
-import { sendEmail } from '@/lib/email/client';
+import { sendEmailsThrottled } from '@/lib/email/client';
 import { sendPush, type StoredSubscription } from '@/lib/notifications/push-server';
 import { sendNativePushes } from '@/lib/notifications/push-native';
 
@@ -110,11 +110,15 @@ async function sendEmails(
   email: EmailContent | undefined,
 ): Promise<void> {
   if (!email || targets.length === 0) return;
-  await Promise.allSettled(
-    targets.map((t) =>
-      sendEmail({ to: t.email, subject: email.subject, html: email.html, text: email.text }),
-    ),
+  // Throttled so a large fan-out (e.g. the weekly log reminder to the whole
+  // roster) stays under the email provider's rate limit instead of most sends
+  // being rejected.
+  const sent = await sendEmailsThrottled(
+    targets.map((t) => ({ to: t.email, subject: email.subject, html: email.html, text: email.text })),
   );
+  if (sent < targets.length) {
+    console.error(`[notifications] ${targets.length - sent} of ${targets.length} emails failed to send.`);
+  }
 }
 
 async function sendPushes(
