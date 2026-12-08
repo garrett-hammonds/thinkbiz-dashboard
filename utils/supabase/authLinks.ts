@@ -23,12 +23,17 @@ import { type SupabaseClient } from '@supabase/supabase-js';
 
 type OtpType = 'invite' | 'magiclink' | 'recovery';
 
-function callbackUrl(tokenHash: string, type: OtpType, next: string): string {
+// The link also carries the recipient's email. It is only used if the token
+// has expired: /auth/confirm hands it to /auth/link-expired so the member can
+// get a fresh link with one press instead of typing their address (or being
+// sent to "Forgot password"). It grants nothing on its own.
+function callbackUrl(tokenHash: string, type: OtpType, next: string, email: string): string {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
   const url = new URL(`${siteUrl}/auth/confirm`);
   url.searchParams.set('token_hash', tokenHash);
   url.searchParams.set('type', type);
   url.searchParams.set('next', next);
+  if (email) url.searchParams.set('email', email);
   return url.toString();
 }
 
@@ -51,7 +56,7 @@ export async function buildRecoveryLink(
     console.error('[authLinks] generateLink(recovery) failed:', error);
     return null;
   }
-  return callbackUrl(tokenHash, 'recovery', next);
+  return callbackUrl(tokenHash, 'recovery', next, email);
 }
 
 // "Get into the app" link for a member being onboarded. Creates the auth user
@@ -67,7 +72,7 @@ export async function buildOnboardingLink(
   const invite = await admin.auth.admin.generateLink({ type: 'invite', email });
   const inviteToken = invite.data?.properties?.hashed_token;
   if (!invite.error && inviteToken && invite.data?.user) {
-    return { url: callbackUrl(inviteToken, 'invite', next), userId: invite.data.user.id };
+    return { url: callbackUrl(inviteToken, 'invite', next, email), userId: invite.data.user.id };
   }
   if (invite.error && !isUserAlreadyExistsError(invite.error)) {
     console.error('[authLinks] generateLink(invite) failed:', invite.error);
@@ -82,5 +87,5 @@ export async function buildOnboardingLink(
     console.error('[authLinks] generateLink(magiclink) failed:', magic.error);
     return null;
   }
-  return { url: callbackUrl(magicToken, 'magiclink', next), userId };
+  return { url: callbackUrl(magicToken, 'magiclink', next, email), userId };
 }

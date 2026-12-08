@@ -81,5 +81,13 @@ export async function resendInvite(memberId: string): Promise<ResendInviteResult
     return { success: false, message: 'Could not send the invite email. Contact ThinkBiz Support.' };
   }
 
+  // A director's resend counts as the one automatic reminder
+  // (lib/notifications/inviteReminder.ts), so the member doesn't get both.
+  await admin
+    .from('members')
+    .update({ invite_reminder_sent_at: new Date().toISOString() })
+    .eq('id', target.id)
+    .is('invite_reminder_sent_at', null);
+
   return { success: true };
 }

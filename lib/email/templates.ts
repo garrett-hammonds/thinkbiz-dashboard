@@ -203,6 +203,60 @@ export function memberInviteEmail(opts: { firstName?: string; url: string }): Re
   };
 }
 
+// A fresh sign-in link, sent when a member asks for one on /auth/link-expired
+// because their earlier link expired or was already used. `firstTime` is true
+// for members who have not set a password yet.
+export function signInLinkEmail(opts: { firstName?: string; url: string; firstTime: boolean }): RenderedEmail {
+  const greeting = opts.firstName ? `Hi ${opts.firstName},` : 'Hi there,';
+  const body = opts.firstTime
+    ? 'Here is your new link to finish setting up your account. Press the button below to choose your password and sign in.'
+    : 'Here is your new link to sign in to your account. Press the button below to continue.';
+  return {
+    subject: `Your new ${BRAND} sign-in link`,
+    html: layout({
+      heading: 'Your new sign-in link',
+      paragraphs: [
+        escapeHtml(greeting),
+        body,
+        'For your security, this link works once and expires after 24 hours. If it expires, open it anyway and you can request another one.',
+      ],
+      ctaLabel: opts.firstTime ? 'Set up my account' : 'Sign in',
+      ctaUrl: opts.url,
+      footer: `You are receiving this because someone asked for a new ${BRAND} sign-in link for this email address. If that was not you, you can ignore this email.`,
+    }),
+    text: textFooter(
+      `${greeting}\n\n${body}\n\n${opts.url}\n\nThis link works once and expires after 24 hours.`,
+      false,
+    ),
+  };
+}
+
+// One automatic reminder for an approved member who has not signed in yet, two
+// days after they were added. Their first link has likely expired, so this one
+// carries a fresh link. Sent once (members.invite_reminder_sent_at).
+export function inviteReminderEmail(opts: { firstName?: string; clubName?: string; url: string }): RenderedEmail {
+  const greeting = opts.firstName ? `Hi ${opts.firstName},` : 'Hi there,';
+  const club = opts.clubName ? ` in ${opts.clubName}` : '';
+  const intro = `Your ${BRAND} membership${club} is ready, but you have not signed in yet. Your seat is being held for you.`;
+  const steps = 'Press the button below to choose your password. Then complete your profile and set up your membership dues to make it official.';
+  return {
+    subject: `Finish setting up your ${BRAND} membership`,
+    html: layout({
+      heading: 'Finish setting up your membership',
+      paragraphs: [
+        escapeHtml(greeting),
+        escapeHtml(intro),
+        steps,
+        'This is a new link, so it works even if the first one expired. It works once and expires after 24 hours.',
+      ],
+      ctaLabel: 'Set up my account',
+      ctaUrl: opts.url,
+      footer: `You are receiving this because your ${BRAND} membership was approved. This is a one-time reminder. Questions? Reply to this email or ask your club director.`,
+    }),
+    text: textFooter(`${greeting}\n\n${intro}\n\n${steps}\n\n${opts.url}\n\nThis link works once and expires after 24 hours.`, false),
+  };
+}
+
 export function newApplicationEmail(opts: { applicantName: string; clubName?: string; url: string }): RenderedEmail {
   const club = opts.clubName ? ` to ${escapeHtml(opts.clubName)}` : '';
   return {
