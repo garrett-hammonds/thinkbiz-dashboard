@@ -66,6 +66,8 @@ export default async function ProfilePage() {
         push_chat: prefsRow.push_chat,
         push_log_reminder: prefsRow.push_log_reminder,
         push_application: prefsRow.push_application,
+        email_speaker: prefsRow.email_speaker ?? true,
+        push_speaker: prefsRow.push_speaker ?? true,
       }
     : DEFAULT_PREFS;
 

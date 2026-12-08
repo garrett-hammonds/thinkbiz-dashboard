@@ -520,3 +520,100 @@ export function profileCompletionEmail(opts: {
     ),
   };
 }
+
+// ─── Featured presenter rotation ─────────────────────────────────────────────
+
+// Weekly reminder to the member presenting at this week's meeting.
+export function speakerReminderEmail(opts: {
+  firstName?: string;
+  clubName: string;
+  dateLabel: string;
+  url: string;
+}): RenderedEmail {
+  const name = opts.firstName ? ` ${opts.firstName}` : '';
+  return {
+    subject: `You are this week's featured presenter (${opts.dateLabel})`,
+    html: layout({
+      heading: 'You are presenting this week',
+      paragraphs: [
+        `Hi${escapeHtml(name)}, you are the featured presenter at <strong>${escapeHtml(opts.clubName)}</strong> on <strong>${escapeHtml(opts.dateLabel)}</strong>.`,
+        'Take a few minutes to plan what you will share so your club knows exactly how to refer business to you.',
+        'If you cannot make it, let your club director know as soon as you can so they can arrange a swap.',
+      ],
+      ctaLabel: 'View the presenter schedule',
+      ctaUrl: opts.url,
+    }),
+    text: textFooter(
+      `Hi${name}, you are the featured presenter at ${opts.clubName} on ${opts.dateLabel}.\n\nIf you cannot make it, let your club director know as soon as you can.\n\nPresenter schedule: ${opts.url}`,
+      true,
+    ),
+  };
+}
+
+// Sent right away to the member who moves into a leaving member's slot.
+export function speakerReplacementEmail(opts: {
+  firstName?: string;
+  clubName: string;
+  dateLabel: string;
+  url: string;
+}): RenderedEmail {
+  const name = opts.firstName ? ` ${opts.firstName}` : '';
+  return {
+    subject: `Schedule change: you now present on ${opts.dateLabel}`,
+    html: layout({
+      heading: 'Your presenter date moved up',
+      paragraphs: [
+        `Hi${escapeHtml(name)}, a member left the featured presenter rotation at <strong>${escapeHtml(opts.clubName)}</strong>, so the schedule moved up one week.`,
+        `You are now the featured presenter on <strong>${escapeHtml(opts.dateLabel)}</strong>.`,
+        'If that date does not work for you, reach out to your club director so they can arrange a swap.',
+      ],
+      ctaLabel: 'View the presenter schedule',
+      ctaUrl: opts.url,
+    }),
+    text: textFooter(
+      `Hi${name}, a member left the featured presenter rotation at ${opts.clubName}, so the schedule moved up one week.\n\nYou are now the featured presenter on ${opts.dateLabel}.\n\nIf that date does not work for you, reach out to your club director.\n\nPresenter schedule: ${opts.url}`,
+      true,
+    ),
+  };
+}
+
+// Sent to the club's directors when a member leaves the rotation.
+export function speakerDirectorAlertEmail(opts: {
+  clubName: string;
+  leavingName: string;
+  reasonLabel: string;
+  dateLabel: string | null;
+  replacementName: string | null;
+  replacementEmail: string | null;
+  replacementPhone: string | null;
+  url: string;
+}): RenderedEmail {
+  const contact = [opts.replacementEmail, opts.replacementPhone].filter(Boolean).join(' · ');
+  const paragraphs: Paragraph[] = [
+    `<strong>${escapeHtml(opts.leavingName)}</strong> left the featured presenter rotation at <strong>${escapeHtml(opts.clubName)}</strong> (${escapeHtml(opts.reasonLabel)}). Everyone after them moved up one week.`,
+  ];
+  let text = `${opts.leavingName} left the featured presenter rotation at ${opts.clubName} (${opts.reasonLabel}). Everyone after them moved up one week.`;
+  if (opts.replacementName && opts.dateLabel) {
+    paragraphs.push(
+      `<strong>${escapeHtml(opts.replacementName)}</strong> now presents on <strong>${escapeHtml(opts.dateLabel)}</strong>. Please reach out to confirm they are ready.`,
+    );
+    text += `\n\n${opts.replacementName} now presents on ${opts.dateLabel}. Please reach out to confirm they are ready.`;
+    if (contact) {
+      paragraphs.push(quote(escapeHtml(contact)));
+      text += `\nContact: ${contact}`;
+    }
+  } else {
+    paragraphs.push('The rotation is now empty. Add members from the presenter schedule page.');
+    text += '\n\nThe rotation is now empty.';
+  }
+  return {
+    subject: `Presenter change at ${opts.clubName}${opts.dateLabel ? ` for ${opts.dateLabel}` : ''}`,
+    html: layout({
+      heading: 'Featured presenter change',
+      paragraphs,
+      ctaLabel: 'Open the presenter schedule',
+      ctaUrl: opts.url,
+    }),
+    text: textFooter(`${text}\n\nPresenter schedule: ${opts.url}`, true),
+  };
+}

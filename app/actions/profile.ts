@@ -94,6 +94,8 @@ export async function updateProfile(formData: FormData) {
           push_chat: cb('push_chat'),
           push_log_reminder: cb('push_log_reminder'),
           push_application: cb('push_application'),
+          email_speaker: cb('email_speaker'),
+          push_speaker: cb('push_speaker'),
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'member_id' },

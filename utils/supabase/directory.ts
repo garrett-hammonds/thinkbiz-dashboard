@@ -30,6 +30,8 @@ export type DirectoryProfile = DirectoryListMember & {
   email: string | null;
   phone_number: string | null;
   member_since: string | null;
+  created_at: string | null;
+  leadership_labels: string[] | null;
 };
 
 export type DirectoryClub = {
@@ -90,7 +92,7 @@ function withSeat<T extends DirectoryListMember>(
 
 const PROFILE_FIELDS =
   `${LIST_FIELDS}, bio, short_bio, core_skills, website_url, linkedin_url, ` +
-  'booking_calendar_url, google_review_url, email, phone_number, member_since';
+  'booking_calendar_url, google_review_url, email, phone_number, member_since, created_at, leadership_labels';
 
 // Service-role client. Member-visibility RLS only lets a member read their own
 // row, so directory reads (which need to list fellow members) run with the

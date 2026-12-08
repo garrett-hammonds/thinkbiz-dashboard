@@ -4,7 +4,7 @@ import { sendEmail } from '@/lib/email/client';
 import { sendPush, type StoredSubscription } from '@/lib/notifications/push-server';
 import { sendNativePushes } from '@/lib/notifications/push-native';
 
-export type NotificationCategory = 'chat' | 'log_reminder' | 'application';
+export type NotificationCategory = 'chat' | 'log_reminder' | 'application' | 'speaker';
 
 export interface PushContent {
   title: string;
@@ -33,11 +33,13 @@ const EMAIL_COL: Record<NotificationCategory, string> = {
   chat: 'email_chat',
   log_reminder: 'email_log_reminder',
   application: 'email_application',
+  speaker: 'email_speaker',
 };
 const PUSH_COL: Record<NotificationCategory, string> = {
   chat: 'push_chat',
   log_reminder: 'push_log_reminder',
   application: 'push_application',
+  speaker: 'push_speaker',
 };
 
 interface PrefRow {
