@@ -18,6 +18,7 @@ import {
   BookOpenCheck,
   BarChart3,
   Mail,
+  Mic,
 } from "lucide-react";
 
 // Single source of truth for the sidebar navigation. Both the desktop rail and
@@ -137,6 +138,14 @@ export const NAV_ITEMS: NavItem[] = [
   },
 
   // My Club — member tools
+  {
+    href: "/speakers",
+    label: "Presenters",
+    mobileLabel: "Featured Presenters",
+    icon: Mic,
+    section: "club",
+    gate: "loggedIn",
+  },
   {
     href: "/dashboard/visitors",
     label: "Visitors",

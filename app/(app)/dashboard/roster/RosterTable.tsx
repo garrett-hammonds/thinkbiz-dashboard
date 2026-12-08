@@ -16,10 +16,13 @@ import {
   CreditCard,
   AlertCircle,
   Trash2,
+  Pencil,
+  Tag,
 } from 'lucide-react';
 import { resendInvite } from '@/app/actions/resendInvite';
 import { removeMember } from '@/app/actions/removeMember';
 import { assignSeat } from '@/app/actions/seats';
+import { updateMemberDetails } from '@/app/actions/memberDetails';
 import { Modal } from '@/components/Modal';
 
 // An industry seat in the club. Seats drive the marketing website's Member
@@ -49,6 +52,12 @@ export interface RosterRow {
   removable: boolean;
   // The industry seat this member holds in the club, if any.
   seat: SeatOption | null;
+  // Director/admin-written leadership labels ("Vice President", ...).
+  labels: string[];
+  // members.member_since (YYYY-MM-DD), and the record's creation date used
+  // as a fallback for display when it is empty.
+  memberSince: string | null;
+  createdOn: string | null;
 }
 
 type StatusFilter = 'all' | 'joined' | 'not_joined';
@@ -74,6 +83,9 @@ export function RosterTable({
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
   const [payment, setPayment] = useState<PaymentFilter>('all');
+
+  // Member whose leadership labels / member since are being edited.
+  const [editing, setEditing] = useState<RosterRow | null>(null);
 
   // Member awaiting the "Are you sure?" confirmation before removal.
   const [pendingRemoval, setPendingRemoval] = useState<RosterRow | null>(null);
@@ -281,6 +293,7 @@ export function RosterTable({
                         <RemoveMemberButton row={r} onClick={setPendingRemoval} />
                       )}
                     </div>
+                    <MemberDetailsLine row={r} onEdit={setEditing} />
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-900">
                     <div className="flex items-center gap-2">
@@ -359,12 +372,15 @@ export function RosterTable({
                     </div>
                   )}
                 </div>
+                <MemberDetailsLine row={r} onEdit={setEditing} />
                 <SeatSelect row={r} openSeats={openSeats} />
               </div>
             ))}
           </div>
         </div>
       )}
+
+      {editing && <MemberDetailsModal row={editing} onClose={() => setEditing(null)} />}
 
       {/* "Are you sure?" confirmation before a member is removed. */}
       {pendingRemoval && (
@@ -634,5 +650,189 @@ function StatusBadge({ joined }: { joined: boolean }) {
       <Clock className="h-3.5 w-3.5" />
       Invited
     </span>
+  );
+}
+
+function formatSince(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+// Leadership labels and "Member since" under the member's name, with an edit
+// button for directors and admins (everyone who can see the roster).
+function MemberDetailsLine({ row, onEdit }: { row: RosterRow; onEdit: (row: RosterRow) => void }) {
+  const since = row.memberSince ?? row.createdOn;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[52px] lg:pl-[52px]">
+      {row.labels.map((label) => (
+        <span
+          key={label}
+          className="inline-flex items-center gap-1 rounded-full bg-accent/25 px-2 py-0.5 text-xs font-semibold text-gray-900"
+        >
+          <Tag className="h-3 w-3" aria-hidden="true" />
+          {label}
+        </span>
+      ))}
+      {since && (
+        <span className="text-xs text-gray-500" title={row.memberSince ? undefined : 'Not set. Showing the date their record was created.'}>
+          Member since {formatSince(since)}
+          {!row.memberSince && '*'}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={() => onEdit(row)}
+        aria-label={`Edit leadership labels and member since for ${row.name}`}
+        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/5"
+      >
+        <Pencil className="h-3 w-3" aria-hidden="true" />
+        {row.labels.length === 0 ? 'Add label' : 'Edit'}
+      </button>
+    </div>
+  );
+}
+
+function MemberDetailsModal({ row, onClose }: { row: RosterRow; onClose: () => void }) {
+  const router = useRouter();
+  const [labels, setLabels] = useState<string[]>(row.labels);
+  const [draft, setDraft] = useState('');
+  const [memberSince, setMemberSince] = useState(row.memberSince ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function addDraft() {
+    const label = draft.replace(/\s+/g, ' ').trim();
+    if (!label) return;
+    if (labels.some((l) => l.toLowerCase() === label.toLowerCase())) {
+      setDraft('');
+      return;
+    }
+    if (labels.length >= 5) {
+      setError('Use at most 5 labels.');
+      return;
+    }
+    setLabels([...labels, label.slice(0, 40)]);
+    setDraft('');
+    setError(null);
+  }
+
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    // Include whatever is still typed in the box.
+    const pending = draft.trim() ? [...labels, draft.trim()] : labels;
+    try {
+      const result = await updateMemberDetails(row.id, {
+        labels: pending,
+        memberSince: memberSince || null,
+      });
+      if (result.success) {
+        router.refresh();
+        onClose();
+      } else {
+        setError(result.message || 'Could not save.');
+      }
+    } catch {
+      setError('Something went wrong. Try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal title={`Edit ${row.name}`} onClose={() => !saving && onClose()}>
+      <label htmlFor="leadership-label" className="block text-sm font-semibold text-gray-700">
+        Leadership positions
+      </label>
+      <p className="mt-0.5 text-xs text-gray-500">
+        Shown on their app profile and the website. Type a position and press Enter.
+      </p>
+      {labels.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {labels.map((label) => (
+            <span
+              key={label}
+              className="inline-flex items-center gap-1 rounded-full bg-accent/25 py-0.5 pl-2.5 pr-1 text-sm font-semibold text-gray-900"
+            >
+              {label}
+              <button
+                type="button"
+                onClick={() => setLabels(labels.filter((l) => l !== label))}
+                aria-label={`Remove ${label}`}
+                className="rounded-full px-1 text-gray-500 hover:bg-white hover:text-red-600"
+              >
+                &times;
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="mt-2 flex gap-2">
+        <input
+          id="leadership-label"
+          type="text"
+          value={draft}
+          maxLength={40}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ',') {
+              e.preventDefault();
+              addDraft();
+            }
+          }}
+          placeholder="e.g. Vice President"
+          className="min-w-0 flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+        />
+        <button
+          type="button"
+          onClick={addDraft}
+          className="rounded-lg border border-primary/30 px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/5"
+        >
+          Add
+        </button>
+      </div>
+
+      <label htmlFor="member-since" className="mt-5 block text-sm font-semibold text-gray-700">
+        Member since
+      </label>
+      <p className="mt-0.5 text-xs text-gray-500">
+        The date they started with ThinkBiz.
+        {!row.memberSince && row.createdOn ? ` Not set yet, so profiles show ${formatSince(row.createdOn)}.` : ''}
+      </p>
+      <input
+        id="member-since"
+        type="date"
+        value={memberSince}
+        onChange={(e) => setMemberSince(e.target.value)}
+        className="mt-2 rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+      />
+
+      {error && (
+        <p className="mt-3 text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="mt-6 flex justify-end gap-3">
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={saving}
+          className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-muted disabled:opacity-60"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={save}
+          disabled={saving}
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-secondary disabled:opacity-60"
+        >
+          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+          Save
+        </button>
+      </div>
+    </Modal>
   );
 }

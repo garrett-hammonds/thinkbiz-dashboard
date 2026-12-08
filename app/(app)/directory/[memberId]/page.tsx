@@ -179,8 +179,12 @@ export default async function DirectoryProfilePage({
     });
   }
 
+  // "Member since": the date a director set, else when their record was created.
+  const memberSince = profile.member_since || profile.created_at?.slice(0, 10) || null;
+  const leadershipLabels = (profile.leadership_labels ?? []).filter(Boolean);
+
   const hasDetails =
-    !!about || skills.length > 0 || !!profile.club_seat || !!club || !!profile.member_since;
+    !!about || skills.length > 0 || !!profile.club_seat || !!club || !!memberSince;
 
   // Laid out like a messaging app's contact page: a centered header with
   // quick actions, then stacked sections of icon rows, with block and
@@ -222,6 +226,18 @@ export default async function DirectoryProfilePage({
             )}
             <h1 className="mt-4 text-3xl font-bold leading-snug text-foreground">{fullName}</h1>
             {titleLine && <p className="mt-1 text-lg text-gray-500">{titleLine}</p>}
+            {leadershipLabels.length > 0 && (
+              <ul className="mt-3 flex flex-wrap justify-center gap-2" aria-label="Leadership positions">
+                {leadershipLabels.map((label) => (
+                  <li
+                    key={label}
+                    className="inline-flex items-center rounded-full bg-secondary px-3 py-0.5 text-sm font-semibold text-white"
+                  >
+                    {label}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         }
       >
@@ -248,9 +264,9 @@ export default async function DirectoryProfilePage({
                 {club.area ? ` · ${club.area}` : ''}
               </InfoRow>
             )}
-            {profile.member_since && (
+            {memberSince && (
               <InfoRow icon={<Calendar className="h-5 w-5" aria-hidden="true" />} label="Member since">
-                {memberSinceLabel(profile.member_since)}
+                {memberSinceLabel(memberSince)}
               </InfoRow>
             )}
             {skills.length > 0 && (

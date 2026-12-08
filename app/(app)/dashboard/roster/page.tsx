@@ -102,7 +102,7 @@ export default async function RosterPage() {
       admin
         .from('members')
         .select(
-          'id, first_name, last_name, email, phone_number, company_name, title, member_headshot, is_admin, club_director, billing_exempt, auth_user_id, subscription_status',
+          'id, first_name, last_name, email, phone_number, company_name, title, member_headshot, is_admin, club_director, billing_exempt, auth_user_id, subscription_status, leadership_labels, member_since, created_at',
         )
         .eq('is_active', true)
         .eq('current_club_id', activeClubId)
@@ -157,6 +157,9 @@ export default async function RosterPage() {
       m.id !== member.id &&
       (!!member.is_admin || (!m.is_admin && !m.club_director)),
     seat: seatByMember.get(m.id) ?? null,
+    labels: (m.leadership_labels as string[] | null) ?? [],
+    memberSince: (m.member_since as string | null) ?? null,
+    createdOn: m.created_at ? String(m.created_at).slice(0, 10) : null,
   }));
 
   return (

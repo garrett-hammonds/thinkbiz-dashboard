@@ -25,6 +25,8 @@ export interface NotificationPrefs {
   push_chat: boolean;
   push_log_reminder: boolean;
   push_application: boolean;
+  email_speaker: boolean;
+  push_speaker: boolean;
 }
 
 export const DEFAULT_PREFS: NotificationPrefs = {
@@ -36,12 +38,15 @@ export const DEFAULT_PREFS: NotificationPrefs = {
   push_chat: true,
   push_log_reminder: true,
   push_application: true,
+  email_speaker: true,
+  push_speaker: true,
 };
 
 const CATEGORIES: { key: string; label: string; emailField: keyof NotificationPrefs; pushField: keyof NotificationPrefs }[] = [
   { key: 'chat', label: 'Chat messages & mentions', emailField: 'email_chat', pushField: 'push_chat' },
   { key: 'log_reminder', label: 'Weekly log reminders', emailField: 'email_log_reminder', pushField: 'push_log_reminder' },
   { key: 'application', label: 'Application updates', emailField: 'email_application', pushField: 'push_application' },
+  { key: 'speaker', label: 'Featured presenter reminders', emailField: 'email_speaker', pushField: 'push_speaker' },
 ];
 
 // Rendered inside the profile <form>: the checkboxes ride the existing

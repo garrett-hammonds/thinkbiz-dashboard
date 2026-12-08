@@ -11,6 +11,9 @@ import {
   profileCompletionEmail,
   visitorWelcomeEmail,
   weeklyLogReminderEmail,
+  speakerReminderEmail,
+  speakerReplacementEmail,
+  speakerDirectorAlertEmail,
   type RenderedEmail,
 } from './templates';
 import { profileGaps } from '@/lib/profile/completeness';
@@ -145,6 +148,61 @@ export const EMAIL_CATALOG: CatalogEmail[] = [
     optOut: 'Members can turn off "Weekly log reminders" emails',
     source: 'app/api/cron/weekly-log-reminder/route.ts',
     render: () => weeklyLogReminderEmail({ firstName: 'Jordan', url: `${SAMPLE_SITE}/log` }),
+  },
+  {
+    id: 'speaker-reminder',
+    name: 'Featured presenter reminder',
+    audience: 'Members',
+    recipients: "The member scheduled to present at their club's next meeting",
+    trigger:
+      'Daily at 14:00 UTC (8 AM Central in winter). Sent once per club meeting, on the Monday of the meeting week (the Friday before for clubs that meet on Mondays), or the first run after that.',
+    optOut: 'Members can turn off "Featured presenter reminders"',
+    source: 'lib/notifications/speakers.ts (app/api/cron/speaker-reminders)',
+    render: () =>
+      speakerReminderEmail({
+        firstName: 'Jordan',
+        clubName: 'ThinkBiz Tulsa',
+        dateLabel: 'Tuesday, December 15',
+        url: `${SAMPLE_SITE}/speakers`,
+      }),
+  },
+  {
+    id: 'speaker-replacement',
+    name: 'Presenter date moved up',
+    audience: 'Members',
+    recipients: "The member who moves into a departing member's presenter date",
+    trigger:
+      'Right away when a member leaves the rotation (removed, deactivated, canceled, moved club, or taken out by a director). Database webhook to /api/webhooks/speaker-rotation, with the daily cron as a backstop.',
+    optOut: 'Members can turn off "Featured presenter reminders"',
+    source: 'lib/notifications/speakers.ts',
+    render: () =>
+      speakerReplacementEmail({
+        firstName: 'Jordan',
+        clubName: 'ThinkBiz Tulsa',
+        dateLabel: 'Tuesday, December 15',
+        url: `${SAMPLE_SITE}/speakers`,
+      }),
+  },
+  {
+    id: 'speaker-director-alert',
+    name: 'Presenter change (directors)',
+    audience: 'Directors & admins',
+    recipients: 'Directors of the club',
+    trigger:
+      'Right away when a member leaves the rotation for any reason other than a director taking them out. Names who now presents and how to reach them.',
+    optOut: 'Directors can turn off "Featured presenter reminders"',
+    source: 'lib/notifications/speakers.ts',
+    render: () =>
+      speakerDirectorAlertEmail({
+        clubName: 'ThinkBiz Tulsa',
+        leavingName: 'Sam Rivera',
+        reasonLabel: 'membership canceled',
+        dateLabel: 'Tuesday, December 15',
+        replacementName: 'Jordan Ellis',
+        replacementEmail: 'jordan@example.com',
+        replacementPhone: '(405) 555-0100',
+        url: `${SAMPLE_SITE}/speakers`,
+      }),
   },
   {
     id: 'chat-mention',
