@@ -6,6 +6,8 @@ import {
   chatReportEmail,
   memberAppOnboardingEmail,
   memberInviteEmail,
+  inviteReminderEmail,
+  signInLinkEmail,
   newApplicationEmail,
   passwordResetEmail,
   profileCompletionEmail,
@@ -128,6 +130,28 @@ export const EMAIL_CATALOG: CatalogEmail[] = [
     optOut: 'Always sent',
     source: 'app/actions/resendInvite.ts, app/director-invite/acceptDirectorInvite.ts, app/forgot-password/actions.ts',
     render: () => memberInviteEmail({ firstName: 'Jordan', url: SAMPLE_LINK }),
+  },
+  {
+    id: 'invite-reminder',
+    name: 'Sign-in reminder (never signed in)',
+    audience: 'Members',
+    recipients: 'Approved or invited members who have not set a password',
+    trigger:
+      'Daily at 8:30 AM Central, once per member, 2 days after they were added (members added in the last 30 days only). Skipped if a director already pressed "Resend invite". Carries a fresh sign-in link.',
+    optOut: 'Always sent (one time)',
+    source: 'lib/notifications/inviteReminder.ts',
+    render: () => inviteReminderEmail({ firstName: 'Jordan', clubName: 'Norman - Wednesday 9:00am', url: SAMPLE_LINK }),
+  },
+  {
+    id: 'sign-in-link',
+    name: 'New sign-in link',
+    audience: 'Members',
+    recipients: 'Whoever asks on the expired-link page',
+    trigger:
+      'Someone opens an expired or already-used sign-in link and presses "Send me a new link".',
+    optOut: 'Always sent',
+    source: 'lib/auth/signInLink.ts, app/auth/link-expired/actions.ts',
+    render: () => signInLinkEmail({ firstName: 'Jordan', url: SAMPLE_LINK, firstTime: true }),
   },
   {
     id: 'password-reset',

@@ -34,18 +34,13 @@ const COPY: Record<string, { heading: string; body: string }> = {
 export default async function ConfirmPage({
   searchParams,
 }: {
-  searchParams: Promise<{ token_hash?: string; type?: string; next?: string }>;
+  searchParams: Promise<{ token_hash?: string; type?: string; next?: string; email?: string }>;
 }) {
-  const { token_hash, type, next } = await searchParams;
+  const { token_hash, type, next, email } = await searchParams;
 
   // No token to confirm — send them somewhere useful rather than show a dead end.
   if (!token_hash || !type) {
-    redirect(
-      '/login?message=' +
-        encodeURIComponent(
-          'That sign-in link is missing information. Use "Forgot password" on the login page to get a fresh one.',
-        ),
-    );
+    redirect(email ? `/auth/link-expired?email=${encodeURIComponent(email)}` : '/auth/link-expired');
   }
 
   const copy = COPY[type] ?? {
@@ -65,6 +60,7 @@ export default async function ConfirmPage({
             <input type="hidden" name="token_hash" value={token_hash} />
             <input type="hidden" name="type" value={type} />
             <input type="hidden" name="next" value={safeNext} />
+            {email && <input type="hidden" name="email" value={email} />}
             <SubmitButton
               pendingLabel="One moment…"
               className="w-full bg-primary text-white hover:bg-secondary rounded-lg px-6 py-3 font-semibold transition-colors duration-200 focus-visible:outline-primary"

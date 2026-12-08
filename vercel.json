@@ -14,6 +14,10 @@
     {
       "path": "/api/cron/speaker-reminders",
       "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/invite-reminder",
+      "schedule": "30 14 * * *"
     }
   ]
 }
