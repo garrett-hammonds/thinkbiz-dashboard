@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { submitApplicationAction } from './submitApplication';
+import { getOpenSeats, type OpenSeatOption } from './openSeats';
 import { createClient } from '../../utils/supabase/client';
 import { Turnstile } from '@/components/Turnstile';
 import { CLUB_PICKER_FIELDS, clubOptionLabel, sortClubOptions, type ClubPickerOption } from '@/utils/clubLabel';
@@ -18,7 +19,8 @@ export default function ApplyPage() {
         companyName: '',
         title: '',
         bio: '',
-        coreSkills: ''
+        coreSkills: '',
+        seatId: ''
     });
     const [step, setStep] = useState(1);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -26,6 +28,37 @@ export default function ApplyPage() {
     const [isLoadingClubs, setIsLoadingClubs] = useState(true);
     const [captchaToken, setCaptchaToken] = useState<string | null>(null);
     const onVerify = useCallback((token: string | null) => setCaptchaToken(token), []);
+    const [seats, setSeats] = useState<OpenSeatOption[]>([]);
+    const [isLoadingSeats, setIsLoadingSeats] = useState(false);
+    const [seatsError, setSeatsError] = useState(false);
+
+    // Load a club's open seats. Only open seats are offered, so an applicant
+    // can only ask for a seat nobody holds. The latest club wins if the
+    // applicant switches clubs while a load is in flight.
+    const seatRequest = useRef(0);
+    const loadSeats = useCallback(async (clubId: string, preferredSeatId = '') => {
+        const request = ++seatRequest.current;
+        if (!clubId) {
+            setSeats([]);
+            setSeatsError(false);
+            setIsLoadingSeats(false);
+            return;
+        }
+        setIsLoadingSeats(true);
+        let list: OpenSeatOption[] = [];
+        let failed = false;
+        try {
+            list = await getOpenSeats(clubId);
+        } catch {
+            failed = true;
+        }
+        if (request !== seatRequest.current) return;
+        setSeatsError(failed);
+        setSeats(list);
+        // Keep a pre-picked seat only if it is open in this club.
+        setFormData(prev => ({ ...prev, seatId: list.some((s) => s.id === preferredSeatId) ? preferredSeatId : '' }));
+        setIsLoadingSeats(false);
+    }, []);
 
     useEffect(() => {
         const fetchClubs = async () => {
@@ -37,17 +70,38 @@ export default function ApplyPage() {
                 console.error('Error fetching clubs:', error);
             }
             setIsLoadingClubs(false);
+
+            // Links can pre-pick a club and seat: /apply?club=<id>&seat=<id>.
+            const params = new URLSearchParams(window.location.search);
+            const club = params.get('club');
+            if (club && (data as ClubPickerOption[] | null)?.some((c) => c.id === club)) {
+                setFormData(prev => ({ ...prev, clubId: club }));
+                await loadSeats(club, params.get('seat') || '');
+            }
         };
         fetchClubs();
-    }, []);
+    }, [loadSeats]);
 
     const selectedClub = clubs.find((c) => c.id === formData.clubId) ?? null;
 
     const handleNext = () => {
-        const { firstName, lastName, email, phone, clubId } = formData;
+        const { firstName, lastName, email, phone, clubId, seatId } = formData;
         
         if (!firstName.trim() || !lastName.trim() || !email.trim() || !phone.trim() || !clubId) {
             alert('Please fill out all fields before proceeding.');
+            return;
+        }
+
+        if (isLoadingSeats) {
+            return;
+        }
+        if (seatsError) {
+            alert('We could not load the open seats for this club. Please try again.');
+            void loadSeats(clubId);
+            return;
+        }
+        if (seats.length > 0 && !seatId) {
+            alert('Please pick the seat you are applying for.');
             return;
         }
 
@@ -66,7 +120,11 @@ export default function ApplyPage() {
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
+        // A new club has its own seats, so clear the seat pick.
+        setFormData(prev => ({ ...prev, [name]: value, ...(name === 'clubId' ? { seatId: '' } : {}) }));
+        if (name === 'clubId') {
+            void loadSeats(value);
+        }
     };
 
     const submitApplication = async (e: React.FormEvent) => {
@@ -126,7 +184,25 @@ export default function ApplyPage() {
                             </select>
                             {selectedClub && <SelectedClub club={selectedClub} />}
                         </div>
-                        <button onClick={handleNext} className="w-full bg-primary text-white hover:bg-secondary rounded-lg px-6 py-3 font-semibold transition-colors duration-200 focus-visible:outline-primary disabled:opacity-50 mt-4">Next step</button>
+                        {formData.clubId && seatsError && (
+                            <p className="text-sm text-red-600">
+                                We could not load the open seats for this club.{' '}
+                                <button type="button" onClick={() => void loadSeats(formData.clubId)} className="font-semibold underline">Try again</button>
+                            </p>
+                        )}
+                        {formData.clubId && (isLoadingSeats || seats.length > 0) && (
+                            <div>
+                                <label className="block text-sm font-semibold text-gray-900 mb-2">Seat <span className="text-gray-500 font-normal">(your industry)</span></label>
+                                <select name="seatId" value={formData.seatId} onChange={handleChange} className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-colors" required disabled={isLoadingSeats}>
+                                    <option value="">{isLoadingSeats ? 'Loading open seats…' : 'Select your seat'}</option>
+                                    {seats.map((seat) => (
+                                        <option key={seat.id} value={seat.id}>{seat.industry}</option>
+                                    ))}
+                                </select>
+                                <p className="mt-2 text-sm text-gray-500">Each club has one seat per industry. Only open seats are listed.</p>
+                            </div>
+                        )}
+                        <button onClick={handleNext} disabled={isLoadingSeats} className="w-full bg-primary text-white hover:bg-secondary rounded-lg px-6 py-3 font-semibold transition-colors duration-200 focus-visible:outline-primary disabled:opacity-50 mt-4">Next step</button>
                     </div>
                 )}
 

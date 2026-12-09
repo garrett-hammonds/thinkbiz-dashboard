@@ -112,6 +112,14 @@ export async function approveApplication(applicationId: string) {
       return { success: false, message: 'Failed to update application status.' };
     }
 
+    // Give the new member the seat they applied for, if it is still open. This
+    // is what puts them on the website's club page ("Seat Reserved" until they
+    // pay). Never fail the approval over it: the director can seat them on the
+    // roster instead.
+    const seatNote = memberId && application.seat_id
+      ? await assignRequestedSeat(supabaseAdmin, memberId, application.club_id, application.seat_id)
+      : null;
+
     // The welcome email IS the member's way into the app: its button is the
     // sign-in link generated above, which lands them on /update-password to set
     // a password. Send it directly (transactional) so it can't be suppressed by
@@ -138,14 +146,69 @@ export async function approveApplication(applicationId: string) {
       });
     }
 
+    const notes = [
+      emailSent
+        ? null
+        : "Approved, but the welcome email couldn't be sent. Use \"Resend invite\" on the roster so they get their sign-in link.",
+      seatNote,
+    ].filter(Boolean);
+
     return {
       success: true,
-      message: emailSent
-        ? undefined
-        : "Approved, but the welcome email couldn't be sent. Use \"Resend invite\" on the roster so they get their sign-in link.",
+      message: notes.length ? notes.join('\n\n') : undefined,
     };
   } catch (err) {
     console.error('Error approving application:', err);
     return { success: false, message: 'An unexpected error occurred.' };
+  }
+}
+
+
+// Puts the member in the seat they applied for. Returns a note for the director
+// when it could not, or null when it worked.
+async function assignRequestedSeat(
+  admin: ReturnType<typeof createAdminClient>,
+  memberId: string,
+  clubId: string,
+  seatId: string,
+): Promise<string | null> {
+  const takenNote =
+    'The seat they applied for is no longer open, so no seat was assigned. Pick one for them on the roster.';
+  try {
+    const { data: seat } = await admin
+      .from('club_seats')
+      .select('id, club_id, status, member_id')
+      .eq('id', seatId)
+      .maybeSingle();
+    if (!seat || seat.club_id !== clubId) return takenNote;
+    if (seat.member_id === memberId) return null;
+    if (seat.status !== 'open' || seat.member_id) return takenNote;
+
+    // Take the requested seat first, guarded on it still being open, so it
+    // can't bump anyone. If someone got there first, nothing else changes.
+    const { data: taken, error } = await admin
+      .from('club_seats')
+      .update({ status: 'filled', member_id: memberId })
+      .eq('id', seatId)
+      .eq('status', 'open')
+      .is('member_id', null)
+      .select('id');
+    if (error) throw error;
+    if (!taken || taken.length === 0) return takenNote;
+
+    // A member holds at most one seat per club (same rule as assignSeat), so
+    // only now release any other seat a returning member still holds here.
+    const { error: releaseError } = await admin
+      .from('club_seats')
+      .update({ status: 'open', member_id: null })
+      .eq('club_id', clubId)
+      .eq('member_id', memberId)
+      .neq('id', seatId);
+    if (releaseError) throw releaseError;
+    return null;
+  } catch (err) {
+    // e.g. club_seats_block_canceled_member for a returning canceled member.
+    console.error('[approveApplication] seat assignment failed:', err);
+    return 'Approved, but their seat could not be assigned. Pick one for them on the roster.';
   }
 }
