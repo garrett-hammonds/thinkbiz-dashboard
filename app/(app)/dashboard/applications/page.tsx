@@ -5,6 +5,19 @@ import { DenyButton } from './DenyButton';
 import { getMemberForUser } from '@/utils/supabase/getMember';
 import { getSelectedClubId } from '@/utils/activeClub';
 
+type ApplicationRow = {
+  id: string;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  phone: string | null;
+  company_name: string | null;
+  title: string | null;
+  bio: string | null;
+  clubs: { name: string | null } | null;
+  club_seats?: { industry: string | null; status: string | null; member_id: string | null } | null;
+};
+
 export default async function ApplicationsPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -32,17 +45,27 @@ export default async function ApplicationsPage() {
     ? await getSelectedClubId()
     : memberData.current_club_id ?? null;
 
-  let query = supabase
-    .from('pending_applications')
-    .select('*, clubs(name)')
-    .eq('status', 'pending');
-  if (scopeClubId) {
-    query = query.eq('club_id', scopeClubId);
-  }
+  const buildQuery = (fields: string) => {
+    let q = supabase
+      .from('pending_applications')
+      .select(fields)
+      .eq('status', 'pending');
+    if (scopeClubId) {
+      q = q.eq('club_id', scopeClubId);
+    }
+    return q;
+  };
+  // The requested seat joins through pending_applications.seat_id. Until that
+  // migration has run, fall back to the plain list so the queue still loads.
+  const loadApplications = async (): Promise<ApplicationRow[] | null> => {
+    const withSeat = await buildQuery('*, clubs(name), club_seats(industry, status, member_id)');
+    if (!withSeat.error) return withSeat.data as unknown as ApplicationRow[] | null;
+    return (await buildQuery('*, clubs(name)')).data as unknown as ApplicationRow[] | null;
+  };
   // Only run the query when there's something in scope: an admin (all clubs or a
   // selected one) or a director with a club. A director without a club gets an
   // empty queue rather than the whole network.
-  const applications = isAdmin || scopeClubId ? (await query).data : null;
+  const applications = isAdmin || scopeClubId ? await loadApplications() : null;
 
   // Surface the active scope so an admin knows whether they're seeing one club
   // or the whole network.
@@ -84,6 +107,19 @@ export default async function ApplicationsPage() {
                 <div>
                   <p className="text-gray-500 text-sm font-medium">Requested Club</p>
                   <p className="text-gray-900 text-base">{app.clubs?.name || 'N/A'}</p>
+                </div>
+
+                <div>
+                  <p className="text-gray-500 text-sm font-medium">Requested Seat</p>
+                  <p className="text-gray-900 text-base">
+                    {app.club_seats?.industry || 'None picked'}
+                    {app.club_seats && (app.club_seats.status !== 'open' || app.club_seats.member_id) && (
+                      <span className="ml-2 text-sm font-semibold text-red-600">Now taken</span>
+                    )}
+                  </p>
+                  {app.club_seats && app.club_seats.status === 'open' && !app.club_seats.member_id && (
+                    <p className="text-gray-500 text-sm">Assigned to them when you approve.</p>
+                  )}
                 </div>
                 
                 {app.bio && (

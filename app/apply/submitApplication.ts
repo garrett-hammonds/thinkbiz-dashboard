@@ -9,6 +9,7 @@ import { firstLengthError } from '@/utils/validation';
 import { verifyCaptcha } from '@/lib/captcha';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { clientIp } from '@/utils/requestIp';
+import { getOpenSeats } from './openSeats';
 
 export interface ApplicationFormData {
   firstName: string;
@@ -20,6 +21,9 @@ export interface ApplicationFormData {
   title: string;
   bio: string;
   coreSkills: string;
+  // Open industry seat the applicant picked (see getOpenSeats). Required when
+  // the club has an open seat; empty when it has none.
+  seatId?: string;
 }
 
 export async function submitApplicationAction(formData: ApplicationFormData, captchaToken?: string) {
@@ -51,24 +55,49 @@ export async function submitApplicationAction(formData: ApplicationFormData, cap
         return { success: false, message: lengthError };
     }
 
+    // The seat must be an open seat of the chosen club. The form only lists
+    // those, but this endpoint is public, so check again here.
+    const seatId = (formData.seatId || '').trim() || null;
+    if (seatId) {
+        const { data: seat } = await createAdminClient()
+            .from('club_seats')
+            .select('id, club_id, status, member_id')
+            .eq('id', seatId)
+            .maybeSingle();
+        if (!seat || seat.club_id !== formData.clubId || seat.status !== 'open' || seat.member_id) {
+            return { success: false, message: 'That seat was just taken. Please pick another seat.' };
+        }
+    } else if ((await getOpenSeats(formData.clubId)).length > 0) {
+        return { success: false, message: 'Please pick the seat you are applying for.' };
+    }
+
     const supabase = createClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
     );
 
-    const { error } = await supabase
+    const row = {
+        first_name: formData.firstName,
+        last_name: formData.lastName,
+        email: formData.email,
+        phone: formData.phone,
+        club_id: formData.clubId,
+        company_name: formData.companyName,
+        title: formData.title,
+        bio: formData.bio,
+        core_skills: formData.coreSkills,
+    };
+
+    let { error } = await supabase
         .from('pending_applications')
-        .insert([{
-            first_name: formData.firstName,
-            last_name: formData.lastName,
-            email: formData.email,
-            phone: formData.phone,
-            club_id: formData.clubId,
-            company_name: formData.companyName,
-            title: formData.title,
-            bio: formData.bio,
-            core_skills: formData.coreSkills,
-        }]);
+        .insert([seatId ? { ...row, seat_id: seatId } : row]);
+
+    // If this code deploys before the seat_id migration has run, don't lose the
+    // application: save it without the seat (a director seats them by hand).
+    if (error && seatId && (error.code === 'PGRST204' || error.code === '42703')) {
+        console.error('[submitApplication] seat_id column missing, saving without seat:', error);
+        ({ error } = await supabase.from('pending_applications').insert([row]));
+    }
 
     if (error) {
         // Duplicate email (unique violation). Return the SAME success response as
