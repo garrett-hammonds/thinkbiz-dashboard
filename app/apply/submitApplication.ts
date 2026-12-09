@@ -67,8 +67,16 @@ export async function submitApplicationAction(formData: ApplicationFormData, cap
         if (!seat || seat.club_id !== formData.clubId || seat.status !== 'open' || seat.member_id) {
             return { success: false, message: 'That seat was just taken. Please pick another seat.' };
         }
-    } else if ((await getOpenSeats(formData.clubId)).length > 0) {
-        return { success: false, message: 'Please pick the seat you are applying for.' };
+    } else {
+        let openSeats;
+        try {
+            openSeats = await getOpenSeats(formData.clubId);
+        } catch {
+            return { success: false, message: 'We could not load the open seats. Please try again.' };
+        }
+        if (openSeats.length > 0) {
+            return { success: false, message: 'Please pick the seat you are applying for.' };
+        }
     }
 
     const supabase = createClient(

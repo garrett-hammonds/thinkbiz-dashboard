@@ -36,8 +36,10 @@ export async function getOpenSeats(clubId: string): Promise<OpenSeatOption[]> {
     .is('member_id', null)
     .order('industry', { ascending: true });
   if (error) {
+    // Fail closed: an empty list would read as "this club has no open seats"
+    // and let the application through without a seat.
     console.error('[getOpenSeats] failed:', error);
-    return [];
+    throw new Error('Could not load open seats.');
   }
 
   // "Other" last, so the real industries read as the list.

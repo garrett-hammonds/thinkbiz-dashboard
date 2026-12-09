@@ -30,6 +30,7 @@ export default function ApplyPage() {
     const onVerify = useCallback((token: string | null) => setCaptchaToken(token), []);
     const [seats, setSeats] = useState<OpenSeatOption[]>([]);
     const [isLoadingSeats, setIsLoadingSeats] = useState(false);
+    const [seatsError, setSeatsError] = useState(false);
 
     // Load a club's open seats. Only open seats are offered, so an applicant
     // can only ask for a seat nobody holds. The latest club wins if the
@@ -39,17 +40,20 @@ export default function ApplyPage() {
         const request = ++seatRequest.current;
         if (!clubId) {
             setSeats([]);
+            setSeatsError(false);
             setIsLoadingSeats(false);
             return;
         }
         setIsLoadingSeats(true);
         let list: OpenSeatOption[] = [];
+        let failed = false;
         try {
             list = await getOpenSeats(clubId);
         } catch {
-            list = [];
+            failed = true;
         }
         if (request !== seatRequest.current) return;
+        setSeatsError(failed);
         setSeats(list);
         // Keep a pre-picked seat only if it is open in this club.
         setFormData(prev => ({ ...prev, seatId: list.some((s) => s.id === preferredSeatId) ? preferredSeatId : '' }));
@@ -89,6 +93,11 @@ export default function ApplyPage() {
         }
 
         if (isLoadingSeats) {
+            return;
+        }
+        if (seatsError) {
+            alert('We could not load the open seats for this club. Please try again.');
+            void loadSeats(clubId);
             return;
         }
         if (seats.length > 0 && !seatId) {
@@ -175,6 +184,12 @@ export default function ApplyPage() {
                             </select>
                             {selectedClub && <SelectedClub club={selectedClub} />}
                         </div>
+                        {formData.clubId && seatsError && (
+                            <p className="text-sm text-red-600">
+                                We could not load the open seats for this club.{' '}
+                                <button type="button" onClick={() => void loadSeats(formData.clubId)} className="font-semibold underline">Try again</button>
+                            </p>
+                        )}
                         {formData.clubId && (isLoadingSeats || seats.length > 0) && (
                             <div>
                                 <label className="block text-sm font-semibold text-gray-900 mb-2">Seat <span className="text-gray-500 font-normal">(your industry)</span></label>

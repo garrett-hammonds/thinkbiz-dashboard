@@ -184,16 +184,8 @@ async function assignRequestedSeat(
     if (seat.member_id === memberId) return null;
     if (seat.status !== 'open' || seat.member_id) return takenNote;
 
-    // A member holds at most one seat per club (same rule as assignSeat), so
-    // release any seat a returning member still holds here first.
-    const { error: releaseError } = await admin
-      .from('club_seats')
-      .update({ status: 'open', member_id: null })
-      .eq('club_id', clubId)
-      .eq('member_id', memberId);
-    if (releaseError) throw releaseError;
-
-    // Guarded on the seat still being open, so it can't bump anyone.
+    // Take the requested seat first, guarded on it still being open, so it
+    // can't bump anyone. If someone got there first, nothing else changes.
     const { data: taken, error } = await admin
       .from('club_seats')
       .update({ status: 'filled', member_id: memberId })
@@ -202,7 +194,18 @@ async function assignRequestedSeat(
       .is('member_id', null)
       .select('id');
     if (error) throw error;
-    return taken && taken.length > 0 ? null : takenNote;
+    if (!taken || taken.length === 0) return takenNote;
+
+    // A member holds at most one seat per club (same rule as assignSeat), so
+    // only now release any other seat a returning member still holds here.
+    const { error: releaseError } = await admin
+      .from('club_seats')
+      .update({ status: 'open', member_id: null })
+      .eq('club_id', clubId)
+      .eq('member_id', memberId)
+      .neq('id', seatId);
+    if (releaseError) throw releaseError;
+    return null;
   } catch (err) {
     // e.g. club_seats_block_canceled_member for a returning canceled member.
     console.error('[approveApplication] seat assignment failed:', err);
