@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { isPaywallExempt } from '@/utils/membership';
 
 // Featured presenter rotation. The order, skips and all the date math live in
 // Postgres (see supabase/migrations/*_speaker_rotation_*.sql): each club has a
@@ -35,6 +36,7 @@ export interface ClubSchedule {
   entries: ScheduleEntry[];
   // The rotation in order, starting with the next presenter.
   order: ScheduleMember[];
+  // Active members who are not in the rotation (taken out, or not added yet).
   excluded: ScheduleMember[];
 }
 
@@ -171,23 +173,21 @@ export async function getClubSchedule(
   }
   entries.sort((a, b) => a.date.localeCompare(b.date));
 
-  // Excluded members who are still active in this club (others are noise).
-  const excludedIds = (exclusions ?? []).map((e) => e.member_id as string);
-  let excluded: ScheduleMember[] = [];
-  if (excludedIds.length > 0) {
-    const { data: stillHere } = await admin
-      .from('members')
-      .select('id')
-      .in('id', excludedIds)
-      .eq('current_club_id', clubId)
-      .eq('is_active', true);
-    const here = new Set((stillHere ?? []).map((m) => m.id as string));
-    excluded = excludedIds
-      .filter((id) => here.has(id))
-      .map((id) => members.get(id))
-      .filter((m): m is ScheduleMember => !!m)
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }
+  // Active members of this club who are not in the rotation: ones a director
+  // took out, plus new members the database did not add on its own (it adds a
+  // member automatically once their dues are paid, or right away for directors,
+  // admins and billing-exempt members). Canceled members cannot present.
+  const inRotation = new Set((rotation ?? []).map((r) => r.member_id as string));
+  const { data: roster } = await admin
+    .from('members')
+    .select(`${MEMBER_FIELDS}, subscription_status, is_admin, club_director, billing_exempt`)
+    .eq('current_club_id', clubId)
+    .eq('is_active', true);
+  const excluded: ScheduleMember[] = (roster ?? [])
+    .filter((m) => !inRotation.has(m.id as string))
+    .filter((m) => m.subscription_status !== 'canceled' || isPaywallExempt(m as never))
+    .map((m) => toMember(m as never))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return {
     clubId,

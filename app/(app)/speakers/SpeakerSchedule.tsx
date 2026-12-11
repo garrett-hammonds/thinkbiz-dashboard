@@ -318,7 +318,7 @@ export function SpeakerSchedule({
                       ) : (
                         <UserPlus className="h-3.5 w-3.5" />
                       )}
-                      Add back
+                      Add
                     </button>
                   </li>
                 ))}
