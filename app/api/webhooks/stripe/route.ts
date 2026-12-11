@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type Stripe from 'stripe';
 import { getStripe } from '@/lib/stripe/client';
 import { syncSubscriptionToMember } from '@/lib/stripe/sync';
+import { saveCardFromSetupSession } from '@/lib/stripe/applicationCard';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,12 @@ export async function POST(request: Request) {
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
+        // Card saved at /apply (setup mode, no charge): record it on the
+        // application. The membership itself starts when it is approved.
+        if (session.mode === 'setup') {
+          await saveCardFromSetupSession(session);
+          break;
+        }
         const subscriptionId =
           typeof session.subscription === 'string'
             ? session.subscription

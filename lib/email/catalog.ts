@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   applicationApprovedEmail,
+  cardLinkEmail,
   chatBlockEmail,
   chatMentionEmail,
   chatReportEmail,
@@ -73,6 +74,23 @@ export const EMAIL_CATALOG: CatalogEmail[] = [
         applicantName: 'Jordan Ellis',
         clubName: 'ThinkBiz Tulsa',
         url: `${SAMPLE_SITE}/dashboard/applications`,
+      }),
+  },
+  {
+    id: 'application-card-link',
+    name: 'Save your card (applicants)',
+    audience: 'Applicants',
+    recipients: 'An applicant with no card on file',
+    trigger:
+      'Someone applies inside the phone app (the app never asks for a card), or a director presses "Send card link" on the Applications page. The button opens Stripe to save a card; nothing is charged until approval.',
+    optOut: 'Always sent (applicants have no account)',
+    source: 'app/apply/submitApplication.ts, app/actions/sendCardLink.ts',
+    render: () =>
+      cardLinkEmail({
+        firstName: 'Jordan',
+        clubName: 'ThinkBiz Tulsa',
+        priceLabel: '$40 per month',
+        url: `${SAMPLE_SITE}/apply/card?app=sample&t=sample`,
       }),
   },
   {

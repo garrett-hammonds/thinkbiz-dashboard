@@ -32,6 +32,9 @@ export default function TermsPage() {
           through Stripe and cover your participation in the club&apos;s meetings and community.
           You can update your payment method or cancel at any time from My Account. Cancelling
           stops future charges; dues already paid are not refunded except where the law requires.
+          When you apply on the web, your card is saved with Stripe but not charged. If your
+          application is approved, your membership dues start that day. If it is not approved,
+          your saved card is removed and never charged.
         </p>
       </section>
 

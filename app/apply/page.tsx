@@ -1,13 +1,29 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import { submitApplicationAction } from './submitApplication';
 import { getOpenSeats, type OpenSeatOption } from './openSeats';
+import { getApplyBillingInfo, type ApplyBillingInfo } from './billingInfo';
+import { isNative } from '@/lib/native/bridge';
+import { useIsNative } from '@/lib/native/useIsNative';
 import { createClient } from '../../utils/supabase/client';
 import { Turnstile } from '@/components/Turnstile';
 import { CLUB_PICKER_FIELDS, clubOptionLabel, sortClubOptions, type ClubPickerOption } from '@/utils/clubLabel';
 
 const CAPTCHA_ENABLED = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
+// Where Stripe and the card links send applicants back to: /apply?card=<state>.
+type CardState = 'saved' | 'processing' | 'skipped' | 'closed' | 'invalid' | 'error';
+const CARD_STATES: CardState[] = ['saved', 'processing', 'skipped', 'closed', 'invalid', 'error'];
+const subscribeNoop = () => () => {};
+
+function readCardReturn(search: string): { state: CardState | null; retryUrl: string | null } {
+    const params = new URLSearchParams(search);
+    const card = params.get('card') as CardState | null;
+    if (!card || !CARD_STATES.includes(card)) return { state: null, retryUrl: null };
+    const next = params.get('next');
+    return { state: card, retryUrl: next && next.startsWith('/apply/card?') ? next : null };
+}
 
 export default function ApplyPage() {
     const [formData, setFormData] = useState({
@@ -31,6 +47,13 @@ export default function ApplyPage() {
     const [seats, setSeats] = useState<OpenSeatOption[]>([]);
     const [isLoadingSeats, setIsLoadingSeats] = useState(false);
     const [seatsError, setSeatsError] = useState(false);
+    const [billing, setBilling] = useState<ApplyBillingInfo | null>(null);
+    // Coming back from Stripe or a card link: /apply?card=<state>.
+    const search = useSyncExternalStore(subscribeNoop, () => window.location.search, () => '');
+    const { state: cardState, retryUrl: cardRetryUrl } = readCardReturn(search);
+    const [isRedirecting, setIsRedirecting] = useState(false);
+    // Inside the phone app the form never asks for a card (App Store 3.1.1).
+    const native = useIsNative();
 
     // Load a club's open seats. Only open seats are offered, so an applicant
     // can only ask for a seat nobody holds. The latest club wins if the
@@ -58,6 +81,10 @@ export default function ApplyPage() {
         // Keep a pre-picked seat only if it is open in this club.
         setFormData(prev => ({ ...prev, seatId: list.some((s) => s.id === preferredSeatId) ? preferredSeatId : '' }));
         setIsLoadingSeats(false);
+    }, []);
+
+    useEffect(() => {
+        getApplyBillingInfo().then(setBilling).catch(() => setBilling(null));
     }, []);
 
     useEffect(() => {
@@ -137,7 +164,14 @@ export default function ApplyPage() {
 
         setIsSubmitting(true);
 
-        const result = await submitApplicationAction(formData, captchaToken ?? undefined);
+        const result = await submitApplicationAction(formData, captchaToken ?? undefined, { native: isNative() });
+
+        if (result.success && result.cardUrl && !isNative()) {
+            // Last step on the web: save a card with Stripe (nothing is charged).
+            setIsRedirecting(true);
+            window.location.href = result.cardUrl;
+            return;
+        }
 
         setIsSubmitting(false);
 
@@ -151,12 +185,14 @@ export default function ApplyPage() {
     return (
         <main className="flex page-shell flex-col items-center justify-center px-4 pb-6 sm:px-6 bg-gray-50">
             <div className="mt-6 w-full max-w-md bg-white rounded-xl border border-gray-100 shadow-card p-5 sm:p-8 transition-all duration-200">
-                {(step === 1 || step === 2) && (
+                {cardState && <CardStatus state={cardState} retryUrl={cardRetryUrl} />}
+
+                {!cardState && (step === 1 || step === 2) && (
                     <div className="text-xs font-bold uppercase mb-2 text-center text-gray-500">Step {step} of 2</div>
                 )}
                 <h1 className="text-3xl font-bold leading-snug text-foreground text-center mb-6">Apply for ThinkBiz</h1>
                 
-                {step === 1 && (
+                {!cardState && step === 1 && (
                     <div className="space-y-5">
                         <div>
                             <label className="block text-sm font-semibold text-gray-900 mb-2">First Name</label>
@@ -206,7 +242,7 @@ export default function ApplyPage() {
                     </div>
                 )}
 
-                {step === 2 && (
+                {!cardState && step === 2 && (
                     <form onSubmit={submitApplication} className="space-y-5">
                         <div>
                             <label className="block text-sm font-semibold text-gray-900 mb-2">Company Name</label>
@@ -225,16 +261,29 @@ export default function ApplyPage() {
                             <input type="text" name="coreSkills" value={formData.coreSkills} onChange={handleChange} className="w-full rounded-lg border border-gray-300 p-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-colors" required />
                         </div>
                         <Turnstile onVerify={onVerify} />
+                        {native === false && billing?.cardStep && (
+                            <p className="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2 text-sm text-gray-700">
+                                Next, you will save a card with our payment provider, Stripe. You will not be charged
+                                today. If your application is approved, your {billing.priceLabel ? `${billing.priceLabel} ` : ''}membership
+                                starts that day. If it is not approved, your card is removed and never charged.
+                            </p>
+                        )}
                         <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:gap-4">
                             <button type="button" onClick={handleBack} className="w-full text-primary hover:bg-primary/10 rounded-lg px-4 py-3 font-semibold transition-colors duration-200">Back</button>
                             <button type="submit" disabled={isSubmitting} className="w-full bg-primary text-white hover:bg-secondary rounded-lg px-6 py-3 font-semibold transition-colors duration-200 focus-visible:outline-primary disabled:opacity-50">
-                                {isSubmitting ? 'Submitting…' : 'Submit application'}
+                                {isRedirecting
+                                    ? 'Opening Stripe…'
+                                    : isSubmitting
+                                      ? 'Submitting…'
+                                      : native === false && billing?.cardStep
+                                        ? 'Submit and save card'
+                                        : 'Submit application'}
                             </button>
                         </div>
                     </form>
                 )}
 
-                {step === 3 && (
+                {!cardState && step === 3 && (
                     <div className="text-center py-6">
                         <h2 className="text-3xl font-bold leading-snug text-foreground mb-4">Application received</h2>
                         <div className="border-t-4 border-primary w-16 mx-auto mb-4"></div>
@@ -243,6 +292,50 @@ export default function ApplyPage() {
                 )}
             </div>
         </main>
+    );
+}
+
+// The card step's outcome, shown when Stripe or a card link sends the
+// applicant back to /apply?card=<state>.
+function CardStatus({ state, retryUrl }: { state: CardState; retryUrl: string | null }) {
+    const copy: Record<CardState, { title: string; body: string }> = {
+        saved: {
+            title: 'Application received',
+            body: 'Thanks for applying. Your card is saved and has not been charged. A club director will review your details and be in touch soon. If you are approved, your membership starts that day.',
+        },
+        processing: {
+            title: 'Application received',
+            body: 'Thanks for applying. We are still confirming your card with Stripe, so there is nothing more to do. A club director will review your details and be in touch soon.',
+        },
+        skipped: {
+            title: 'Your card is not saved yet',
+            body: 'We received your application, but your card was not saved. Save it now to finish. You will not be charged unless your application is approved.',
+        },
+        closed: {
+            title: 'Application already reviewed',
+            body: 'This application has already been reviewed, so there is no card to save. Questions? Email team@thinkbiz.solutions.',
+        },
+        invalid: {
+            title: 'This link does not work',
+            body: 'This card link is not valid. Please use the link from your email, or contact team@thinkbiz.solutions.',
+        },
+        error: {
+            title: 'Something went wrong',
+            body: 'We could not open the card page. Please try the link from your email again in a minute, or contact team@thinkbiz.solutions.',
+        },
+    };
+    const { title, body } = copy[state];
+    return (
+        <div className="text-center py-6">
+            <h2 className="text-3xl font-bold leading-snug text-foreground mb-4">{title}</h2>
+            <div className="border-t-4 border-primary w-16 mx-auto mb-4"></div>
+            <p className="text-base leading-relaxed text-gray-900">{body}</p>
+            {state === 'skipped' && retryUrl && (
+                <a href={retryUrl} className="mt-6 inline-block w-full bg-primary text-white hover:bg-secondary rounded-lg px-6 py-3 font-semibold transition-colors duration-200">
+                    Save my card
+                </a>
+            )}
+        </div>
     );
 }
 
