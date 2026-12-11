@@ -1,10 +1,14 @@
 'use server';
 
+import { randomUUID } from 'crypto';
 import { headers } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { dispatchNotifications } from '@/lib/notifications/dispatch';
-import { newApplicationEmail } from '@/lib/email/templates';
+import { cardLinkEmail, newApplicationEmail } from '@/lib/email/templates';
+import { sendEmail } from '@/lib/email/client';
+import { isBillingEnabled } from '@/lib/stripe/client';
+import { cardLinkPath, cardLinkUrl, membershipPriceLabel } from '@/lib/stripe/applicationCard';
 import { firstLengthError } from '@/utils/validation';
 import { verifyCaptcha } from '@/lib/captcha';
 import { checkRateLimit } from '@/lib/rateLimit';
@@ -26,7 +30,25 @@ export interface ApplicationFormData {
   seatId?: string;
 }
 
-export async function submitApplicationAction(formData: ApplicationFormData, captchaToken?: string) {
+export interface SubmitApplicationOptions {
+  // True when the form was sent from inside the iOS / Android app. The app
+  // never asks for a card (App Store 3.1.1), so the card link goes by email.
+  native?: boolean;
+}
+
+export interface SubmitApplicationResult {
+  success: boolean;
+  message?: string;
+  // Web only: where to send the applicant to save their card (Stripe setup
+  // mode, no charge). Absent when billing is off or nothing new was saved.
+  cardUrl?: string;
+}
+
+export async function submitApplicationAction(
+    formData: ApplicationFormData,
+    captchaToken?: string,
+    options: SubmitApplicationOptions = {},
+): Promise<SubmitApplicationResult> {
     if (!formData || !formData.firstName || !formData.lastName || !formData.email || !formData.phone || !formData.clubId || !formData.companyName || !formData.title || !formData.bio || !formData.coreSkills) {
         return { success: false, message: 'Invalid submission: Missing required fields.' };
     }
@@ -84,7 +106,11 @@ export async function submitApplicationAction(formData: ApplicationFormData, cap
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
     );
 
+    // Set the id here (anon can insert but not read rows back) so the card
+    // link below can point at this application.
+    const applicationId = randomUUID();
     const row = {
+        id: applicationId,
         first_name: formData.firstName,
         last_name: formData.lastName,
         email: formData.email,
@@ -128,7 +154,36 @@ export async function submitApplicationAction(formData: ApplicationFormData, cap
         console.error('[submitApplication] director notification failed:', notifyError);
     }
 
-    return { success: true };
+    // Card on file: nothing is charged until a director approves. On the web
+    // the form goes straight to Stripe; in the phone app the link is emailed.
+    if (!isBillingEnabled()) return { success: true };
+    if (options.native) {
+        try {
+            await emailCardLink(applicationId, formData);
+        } catch (emailError) {
+            console.error('[submitApplication] card link email failed:', emailError);
+        }
+        return { success: true };
+    }
+    return { success: true, cardUrl: cardLinkPath(applicationId) ?? undefined };
+}
+
+async function emailCardLink(applicationId: string, formData: ApplicationFormData): Promise<void> {
+    const url = cardLinkUrl(applicationId);
+    if (!url) return;
+    const [{ data: club }, priceLabel] = await Promise.all([
+        createAdminClient().from('clubs').select('name, display_name').eq('id', formData.clubId).maybeSingle(),
+        membershipPriceLabel(),
+    ]);
+    await sendEmail({
+        to: formData.email,
+        ...cardLinkEmail({
+            firstName: formData.firstName,
+            clubName: club?.display_name || club?.name || undefined,
+            priceLabel: priceLabel ?? undefined,
+            url,
+        }),
+    });
 }
 
 async function notifyDirectorsOfApplication(formData: ApplicationFormData): Promise<void> {

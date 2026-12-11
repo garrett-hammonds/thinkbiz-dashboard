@@ -257,6 +257,28 @@ export function inviteReminderEmail(opts: { firstName?: string; clubName?: strin
   };
 }
 
+// Sent to an applicant who has not saved a card yet: everyone who applied in
+// the phone app (the app never asks for a card), and anyone a director sends
+// the link to from the Applications page.
+export function cardLinkEmail(opts: { firstName?: string; clubName?: string; priceLabel?: string; url: string }): RenderedEmail {
+  const greeting = opts.firstName ? `Hi ${opts.firstName},` : 'Hi there,';
+  const club = opts.clubName ? ` to join ${opts.clubName}` : '';
+  const intro = `Thank you for applying${club}. The last step is to save the card for your membership dues.`;
+  const dues = opts.priceLabel ? `your ${opts.priceLabel} membership` : 'your membership';
+  const terms = `You will not be charged now. If your application is approved, ${dues} starts that day. If it is not approved, your card is removed and never charged.`;
+  return {
+    subject: `Save your card to finish your ${BRAND} application`,
+    html: layout({
+      heading: 'Finish your application',
+      paragraphs: [escapeHtml(greeting), escapeHtml(intro), escapeHtml(terms)],
+      ctaLabel: 'Save my card',
+      ctaUrl: opts.url,
+      footer: `You are receiving this because you applied to ${BRAND}. Questions? Reply to this email.`,
+    }),
+    text: textFooter(`${greeting}\n\n${intro}\n\n${terms}\n\nSave your card here: ${opts.url}`, false),
+  };
+}
+
 export function newApplicationEmail(opts: { applicantName: string; clubName?: string; url: string }): RenderedEmail {
   const club = opts.clubName ? ` to ${escapeHtml(opts.clubName)}` : '';
   return {

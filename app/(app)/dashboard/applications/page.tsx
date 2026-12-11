@@ -2,6 +2,8 @@ import { createClient } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
 import ApproveButton from './ApproveButton';
 import { DenyButton } from './DenyButton';
+import { SendCardLinkButton } from './SendCardLinkButton';
+import { isBillingEnabled } from '@/lib/stripe/client';
 import { getMemberForUser } from '@/utils/supabase/getMember';
 import { getSelectedClubId } from '@/utils/activeClub';
 
@@ -16,7 +18,16 @@ type ApplicationRow = {
   bio: string | null;
   clubs: { name: string | null } | null;
   club_seats?: { industry: string | null; status: string | null; member_id: string | null } | null;
+  card_saved_at?: string | null;
+  card_brand?: string | null;
+  card_last4?: string | null;
 };
+
+// "Visa ending 4242", or a plain fallback when Stripe gave no card details.
+function cardLabel(app: ApplicationRow): string {
+  const brand = app.card_brand ? app.card_brand.charAt(0).toUpperCase() + app.card_brand.slice(1) : 'Card';
+  return app.card_last4 ? `${brand} ending ${app.card_last4}` : 'Card saved';
+}
 
 export default async function ApplicationsPage() {
   const supabase = await createClient();
@@ -66,6 +77,7 @@ export default async function ApplicationsPage() {
   // selected one) or a director with a club. A director without a club gets an
   // empty queue rather than the whole network.
   const applications = isAdmin || scopeClubId ? await loadApplications() : null;
+  const billingOn = isBillingEnabled();
 
   // Surface the active scope so an admin knows whether they're seeing one club
   // or the whole network.
@@ -122,6 +134,26 @@ export default async function ApplicationsPage() {
                   )}
                 </div>
                 
+                {billingOn && (
+                  <div>
+                    <p className="text-gray-500 text-sm font-medium">Membership Dues</p>
+                    {app.card_saved_at ? (
+                      <>
+                        <p className="text-gray-900 text-base">{cardLabel(app)}</p>
+                        <p className="text-gray-500 text-sm">Not charged yet. Their membership starts on this card when you approve.</p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-base font-semibold text-amber-700">No card on file</p>
+                        <p className="text-gray-500 text-sm">
+                          You can still approve. They will be asked to start their membership when they first sign in.
+                        </p>
+                        <div className="mt-1"><SendCardLinkButton applicationId={app.id} /></div>
+                      </>
+                    )}
+                  </div>
+                )}
+
                 {app.bio && (
                   <div>
                     <p className="text-gray-500 text-sm font-medium">Bio</p>

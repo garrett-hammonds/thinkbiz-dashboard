@@ -2,6 +2,8 @@
 
 import { createClient } from '@/utils/supabase/server';
 import { getMemberForUser } from '@/utils/supabase/getMember';
+import { createAdminClient } from '@/utils/supabase/admin';
+import { deleteApplicationCustomer } from '@/lib/stripe/applicationCard';
 
 export async function denyApplication(applicationId: string) {
   try {
@@ -40,6 +42,14 @@ export async function denyApplication(applicationId: string) {
       };
     }
 
+    // The card saved at /apply (if any) was never charged. Remember its Stripe
+    // customer so it can be deleted, card and all, once the row is gone.
+    const { data: billing } = await createAdminClient()
+      .from('pending_applications')
+      .select('stripe_customer_id')
+      .eq('id', applicationId)
+      .maybeSingle();
+
     const { error } = await supabase
       .from('pending_applications')
       .delete()
@@ -48,6 +58,8 @@ export async function denyApplication(applicationId: string) {
     if (error) {
       return { success: false, message: 'Failed to deny application' };
     }
+
+    await deleteApplicationCustomer(billing?.stripe_customer_id);
 
     return { success: true };
   } catch (err) {

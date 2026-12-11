@@ -7,6 +7,7 @@ import { buildOnboardingLink } from '@/utils/supabase/authLinks';
 import { dispatchNotifications } from '@/lib/notifications/dispatch';
 import { sendEmail } from '@/lib/email/client';
 import { applicationApprovedEmail } from '@/lib/email/templates';
+import { startMembershipForApplication } from '@/lib/stripe/applicationCard';
 
 export async function approveApplication(applicationId: string) {
   try {
@@ -72,7 +73,7 @@ export async function approveApplication(applicationId: string) {
 
     const { data: existingMember } = await supabaseAdmin
       .from('members')
-      .select('id')
+      .select('id, subscription_status, is_admin, club_director, billing_exempt')
       .ilike('email', application.email)
       .maybeSingle();
 
@@ -120,6 +121,19 @@ export async function approveApplication(applicationId: string) {
       ? await assignRequestedSeat(supabaseAdmin, memberId, application.club_id, application.seat_id)
       : null;
 
+    // Start the membership on the card saved at /apply, so dues begin today
+    // and the member joins the presenter rotation now. Never fails approval:
+    // without a card they get the normal paywall when they sign in.
+    const billingNote = memberId
+      ? await startMembershipForApplication(application, {
+          id: memberId,
+          subscription_status: existingMember?.subscription_status ?? null,
+          is_admin: existingMember?.is_admin ?? null,
+          club_director: existingMember?.club_director ?? null,
+          billing_exempt: existingMember?.billing_exempt ?? null,
+        })
+      : null;
+
     // The welcome email IS the member's way into the app: its button is the
     // sign-in link generated above, which lands them on /update-password to set
     // a password. Send it directly (transactional) so it can't be suppressed by
@@ -151,6 +165,7 @@ export async function approveApplication(applicationId: string) {
         ? null
         : "Approved, but the welcome email couldn't be sent. Use \"Resend invite\" on the roster so they get their sign-in link.",
       seatNote,
+      billingNote,
     ].filter(Boolean);
 
     return {
