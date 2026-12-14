@@ -4,8 +4,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowDown,
-  ArrowUp,
   CalendarOff,
   Loader2,
   Mic,
@@ -13,7 +11,8 @@ import {
   UserMinus,
   UserPlus,
 } from 'lucide-react';
-import { excludeSpeaker, includeSpeaker, moveSpeaker, setSpeakerSkip } from '@/app/actions/speakers';
+import { excludeSpeaker, includeSpeaker, reorderSpeakers, setSpeakerSkip } from '@/app/actions/speakers';
+import { RotationOrderList } from './RotationOrderList';
 import { Modal } from '@/components/Modal';
 
 interface Member {
@@ -110,6 +109,8 @@ export function SpeakerSchedule({
   }
 
   const firstMeeting = entries.find((e) => !e.skipped)?.date ?? null;
+  // Meeting date for each rotation position (position i = i-th real meeting).
+  const slotDates = entries.filter((e) => !e.skipped).map((e) => e.date);
   const myNext = entries.find((e) => e.member?.id === viewerId);
 
   // Group the schedule by month for easier scanning.
@@ -258,46 +259,28 @@ export function SpeakerSchedule({
         <section className="rounded-xl border border-gray-100 bg-white p-5 shadow-card">
           <h2 className="text-lg font-bold text-foreground">Rotation order</h2>
           <p className="mt-1 text-sm text-gray-500">
-            The list repeats from the top. New members join at the end automatically. When a member
-            leaves the club, everyone after them moves up one week, and both the member who moves into
-            that week and the club directors are notified right away. Each presenter gets a reminder
-            during the week they present.
+            The list repeats from the top, and the person at the top presents at the next meeting. The
+            day after each meeting the list moves up on its own. New members join at the end
+            automatically. When a member leaves the club, everyone after them moves up one week, and
+            both the member who moves into that week and the club directors are notified right away.
+            Each presenter gets a reminder during the week they present. If you change who presents
+            this week after that reminder went out, the new presenter is reminded and the old one is
+            told they are off.
           </p>
-          <ol className="mt-4 divide-y divide-gray-50">
-            {order.map((m, i) => (
-              <li key={m.id} className="flex items-center gap-3 py-2">
-                <span className="w-6 text-right text-sm font-semibold text-gray-400">{i + 1}</span>
-                <Avatar member={m} size={32} />
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{m.name}</span>
-                <div className="flex items-center gap-1">
-                  <IconButton
-                    label={`Move ${m.name} earlier`}
-                    disabled={!!busy || i === 0}
-                    loading={busy === `up-${m.id}`}
-                    onClick={() => run(`up-${m.id}`, () => moveSpeaker(m.id, -1))}
-                  >
-                    <ArrowUp className="h-4 w-4" />
-                  </IconButton>
-                  <IconButton
-                    label={`Move ${m.name} later`}
-                    disabled={!!busy || i === order.length - 1}
-                    loading={busy === `down-${m.id}`}
-                    onClick={() => run(`down-${m.id}`, () => moveSpeaker(m.id, 1))}
-                  >
-                    <ArrowDown className="h-4 w-4" />
-                  </IconButton>
-                  <IconButton
-                    label={`Take ${m.name} out of the rotation`}
-                    disabled={!!busy}
-                    onClick={() => setPendingExclude(m)}
-                    danger
-                  >
-                    <UserMinus className="h-4 w-4" />
-                  </IconButton>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <RotationOrderList
+            order={order}
+            slotDates={slotDates}
+            disabled={!!busy}
+            onSave={async (ids) => {
+              const result = await reorderSpeakers(ids);
+              router.refresh();
+              return result;
+            }}
+            onExclude={(m) => {
+              const full = order.find((o) => o.id === m.id);
+              if (full) setPendingExclude(full);
+            }}
+          />
 
           {excluded.length > 0 && (
             <div className="mt-6">
@@ -408,36 +391,5 @@ export function SpeakerSchedule({
         </Modal>
       )}
     </div>
-  );
-}
-
-function IconButton({
-  label,
-  disabled,
-  loading,
-  danger,
-  onClick,
-  children,
-}: {
-  label: string;
-  disabled?: boolean;
-  loading?: boolean;
-  danger?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-      className={`rounded-lg p-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
-        danger ? 'text-gray-400 hover:bg-red-50 hover:text-red-600' : 'text-gray-500 hover:bg-muted hover:text-foreground'
-      }`}
-    >
-      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : children}
-    </button>
   );
 }

@@ -16,6 +16,7 @@ import {
   weeklyLogReminderEmail,
   speakerReminderEmail,
   speakerReplacementEmail,
+  speakerUnscheduledEmail,
   speakerDirectorAlertEmail,
   type RenderedEmail,
 } from './templates';
@@ -219,6 +220,23 @@ export const EMAIL_CATALOG: CatalogEmail[] = [
     source: 'lib/notifications/speakers.ts',
     render: () =>
       speakerReplacementEmail({
+        firstName: 'Jordan',
+        clubName: 'ThinkBiz Tulsa',
+        dateLabel: 'Tuesday, December 15',
+        url: `${SAMPLE_SITE}/speakers`,
+      }),
+  },
+  {
+    id: 'speaker-unscheduled',
+    name: 'No longer presenting this week',
+    audience: 'Members',
+    recipients: "The member who got this week's presenter reminder but no longer presents",
+    trigger:
+      "Right away when a director reorders the rotation (or marks a date as no meeting) after this week's reminder went out. The new presenter gets the regular presenter reminder at the same time.",
+    optOut: 'Members can turn off "Featured presenter reminders"',
+    source: 'lib/notifications/speakers.ts',
+    render: () =>
+      speakerUnscheduledEmail({
         firstName: 'Jordan',
         clubName: 'ThinkBiz Tulsa',
         dateLabel: 'Tuesday, December 15',

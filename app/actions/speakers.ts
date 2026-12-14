@@ -5,7 +5,7 @@ import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { getMemberForUser } from '@/utils/supabase/getMember';
 import { getActiveClubId } from '@/utils/activeClub';
-import { processSpeakerChange } from '@/lib/notifications/speakers';
+import { processSpeakerChange, syncCurrentSpeakerReminder } from '@/lib/notifications/speakers';
 import { todayCentral } from '@/lib/speakers/rotation';
 import { isPaywallExempt } from '@/utils/membership';
 
@@ -34,6 +34,51 @@ async function requireManager(): Promise<
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// If the change moved this week's presenter after their reminder went out,
+// tell the new and old presenter. Never fails the director's action.
+async function afterOrderChange(clubId: string) {
+  try {
+    await syncCurrentSpeakerReminder(clubId);
+  } catch (err) {
+    console.error('[speakers] reminder sync failed:', err);
+  }
+}
+
+// Saves the whole rotation order at once (drag and drop or keyboard on
+// /speakers). `memberIds` is the full rotation, first = next meeting.
+export async function reorderSpeakers(memberIds: string[]): Promise<SpeakerActionResult> {
+  const ctx = await requireManager();
+  if (!ctx.ok) return { success: false, message: ctx.message };
+  if (
+    !Array.isArray(memberIds) ||
+    memberIds.length === 0 ||
+    memberIds.length > 500 ||
+    !memberIds.every((id) => typeof id === 'string' && UUID_RE.test(id)) ||
+    new Set(memberIds).size !== memberIds.length
+  ) {
+    return { success: false, message: 'Invalid order.' };
+  }
+
+  const { data, error } = await createAdminClient().rpc('speaker_rotation_reorder', {
+    p_club: ctx.clubId,
+    p_order: memberIds,
+  });
+  if (error) {
+    console.error('[reorderSpeakers] failed:', error);
+    return { success: false, message: 'Could not save the new order. Try again.' };
+  }
+  revalidatePath('/speakers');
+  if (!data) {
+    return {
+      success: false,
+      message: 'The rotation changed while you were editing. The latest order is shown, so try again.',
+    };
+  }
+  await afterOrderChange(ctx.clubId);
+  return { success: true };
+}
 
 // Moves a member one place earlier (-1) or later (+1) in the rotation.
 export async function moveSpeaker(memberId: string, delta: -1 | 1): Promise<SpeakerActionResult> {
@@ -51,7 +96,9 @@ export async function moveSpeaker(memberId: string, delta: -1 | 1): Promise<Spea
     return { success: false, message: 'Could not move this presenter. Try again.' };
   }
   revalidatePath('/speakers');
-  return data ? { success: true } : { success: false, message: 'That member cannot move that way.' };
+  if (!data) return { success: false, message: 'That member cannot move that way.' };
+  await afterOrderChange(ctx.clubId);
+  return { success: true };
 }
 
 // Marks a meeting date as "no meeting" (or undoes it). The presenter for that
@@ -79,6 +126,7 @@ export async function setSpeakerSkip(
     return { success: false, message: 'Could not update that date. Try again.' };
   }
   revalidatePath('/speakers');
+  await afterOrderChange(ctx.clubId);
   return { success: true };
 }
 
