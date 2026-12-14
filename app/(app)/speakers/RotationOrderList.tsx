@@ -65,6 +65,7 @@ function moveItem<T>(list: T[], from: number, to: number): T[] {
 export function RotationOrderList({
   order,
   slotDates,
+  nextDates,
   disabled,
   onSave,
   onExclude,
@@ -72,6 +73,8 @@ export function RotationOrderList({
   order: RotationMember[];
   // slotDates[i] is the meeting date for position i (within the schedule window).
   slotDates: string[];
+  // Each member's actual next date (includes dates a director changed).
+  nextDates: Record<string, string>;
   disabled: boolean;
   onSave: (ids: string[]) => Promise<SaveResult>;
   onExclude: (member: RotationMember) => void;
@@ -110,7 +113,11 @@ export function RotationOrderList({
 
   const busy = disabled || saving;
   const n = items.length;
-  const dateFor = (i: number): string | null => slotDates[i] ?? null;
+  // While the order is being edited, dates follow the new positions; otherwise
+  // show each member's real next date (a director may have changed some).
+  const edited = items.map((m) => m.id).join(',') !== orderKey;
+  const dateFor = (i: number): string | null =>
+    edited ? slotDates[i] ?? null : nextDates[items[i]?.id ?? ''] ?? null;
 
   async function save(next: RotationMember[], previous: RotationMember[], focusId?: string) {
     if (next.map((m) => m.id).join(',') === previous.map((m) => m.id).join(',')) return;
@@ -308,7 +315,7 @@ export function RotationOrderList({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-foreground">{m.name}</span>
                   <span className="block text-xs text-gray-500">
-                    {i === 0 && date ? (
+                    {date && date === slotDates[0] ? (
                       <span className="font-semibold text-gray-900">Next meeting · {shortDate(date)}</span>
                     ) : date ? (
                       shortDate(date)

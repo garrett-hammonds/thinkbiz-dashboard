@@ -17,6 +17,7 @@ import {
   speakerReminderEmail,
   speakerReplacementEmail,
   speakerUnscheduledEmail,
+  speakerDateChangedEmail,
   speakerDirectorAlertEmail,
   type RenderedEmail,
 } from './templates';
@@ -240,6 +241,24 @@ export const EMAIL_CATALOG: CatalogEmail[] = [
         firstName: 'Jordan',
         clubName: 'ThinkBiz Tulsa',
         dateLabel: 'Tuesday, December 15',
+        url: `${SAMPLE_SITE}/speakers`,
+      }),
+  },
+  {
+    id: 'speaker-date-changed',
+    name: 'Presenter date changed',
+    audience: 'Members',
+    recipients: 'Both members when a director trades their presenter dates',
+    trigger:
+      'Right away when a director picks who presents on a date from the presenter schedule. The picked member and the member who had that date each get their new date.',
+    optOut: 'Members can turn off "Featured presenter reminders"',
+    source: 'app/actions/speakers.ts (lib/notifications/speakers.ts)',
+    render: () =>
+      speakerDateChangedEmail({
+        firstName: 'Jordan',
+        clubName: 'ThinkBiz Tulsa',
+        oldDateLabel: 'Tuesday, January 12',
+        newDateLabel: 'Tuesday, December 15',
         url: `${SAMPLE_SITE}/speakers`,
       }),
   },
