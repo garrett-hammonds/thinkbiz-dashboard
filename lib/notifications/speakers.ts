@@ -5,6 +5,7 @@ import {
   speakerDirectorAlertEmail,
   speakerReminderEmail,
   speakerReplacementEmail,
+  speakerUnscheduledEmail,
 } from '@/lib/email/templates';
 import {
   addDays,
@@ -228,4 +229,95 @@ export async function sendDueSpeakerReminders(): Promise<{ clubs: number; remind
   }
 
   return { clubs: clubs?.length ?? 0, reminded };
+}
+
+// After a director changes the order (reorder, swap, or a "no meeting" date):
+// if this week's reminder already went to someone who no longer presents at
+// the next meeting, remind the new presenter and tell the old one. Without
+// this, the member a director moved to the top never heard about it.
+export async function syncCurrentSpeakerReminder(clubId: string): Promise<void> {
+  const admin = createAdminClient();
+  const today = todayCentral();
+
+  const rows = await fetchScheduleRows(admin, clubId, addDays(today, 7));
+  const next = rows[0];
+  if (!next || today < reminderDateFor(next.meeting_date) || today > next.meeting_date) return;
+
+  const { data: sent } = await admin
+    .from('speaker_rotation_reminders')
+    .select('member_id')
+    .eq('club_id', clubId)
+    .eq('meeting_date', next.meeting_date)
+    .maybeSingle();
+  // No reminder yet: the daily cron sends it to whoever is on top then.
+  if (!sent || sent.member_id === next.member_id) return;
+
+  // Claim the change so two quick edits do not both send.
+  const { data: claimed } = await admin
+    .from('speaker_rotation_reminders')
+    .update({ member_id: next.member_id, sent_at: new Date().toISOString() })
+    .eq('club_id', clubId)
+    .eq('meeting_date', next.meeting_date)
+    .eq('member_id', sent.member_id)
+    .select('club_id');
+  if (!claimed || claimed.length === 0) return;
+
+  const { data: club } = await admin
+    .from('clubs')
+    .select('name, display_name')
+    .eq('id', clubId)
+    .maybeSingle();
+  const { data: people } = await admin
+    .from('members')
+    .select('id, first_name')
+    .in('id', [next.member_id, sent.member_id].filter(Boolean) as string[]);
+  const byId = new Map((people ?? []).map((p) => [p.id as string, p]));
+  const dateLabel = formatMeetingDate(next.meeting_date);
+  const url = scheduleUrl();
+  const name = clubName(club);
+
+  const sends: Promise<void>[] = [];
+  const incoming = byId.get(next.member_id);
+  if (incoming) {
+    sends.push(
+      dispatchNotifications({
+        category: 'speaker',
+        recipientMemberIds: [incoming.id as string],
+        push: {
+          title: 'You are presenting this week',
+          body: `You are the featured presenter on ${dateLabel}.`,
+          url,
+          tag: `speaker-reminder-${clubId}-${next.meeting_date}`,
+        },
+        email: speakerReminderEmail({
+          firstName: (incoming.first_name as string | null) ?? undefined,
+          clubName: name,
+          dateLabel,
+          url,
+        }),
+      }),
+    );
+  }
+  const outgoing = sent.member_id ? byId.get(sent.member_id as string) : undefined;
+  if (outgoing) {
+    sends.push(
+      dispatchNotifications({
+        category: 'speaker',
+        recipientMemberIds: [outgoing.id as string],
+        push: {
+          title: 'Presenter schedule change',
+          body: `You are no longer the featured presenter on ${dateLabel}.`,
+          url,
+          tag: `speaker-unscheduled-${clubId}-${next.meeting_date}`,
+        },
+        email: speakerUnscheduledEmail({
+          firstName: (outgoing.first_name as string | null) ?? undefined,
+          clubName: name,
+          dateLabel,
+          url,
+        }),
+      }),
+    );
+  }
+  await Promise.allSettled(sends);
 }

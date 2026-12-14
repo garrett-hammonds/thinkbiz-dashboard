@@ -653,6 +653,33 @@ export function speakerReplacementEmail(opts: {
   };
 }
 
+// Sent when a director changes the order after this week's reminder went
+// out, to the member who was reminded but no longer presents that day.
+export function speakerUnscheduledEmail(opts: {
+  firstName?: string;
+  clubName: string;
+  dateLabel: string;
+  url: string;
+}): RenderedEmail {
+  const name = opts.firstName ? ` ${opts.firstName}` : '';
+  return {
+    subject: `Schedule change: you are not presenting on ${opts.dateLabel}`,
+    html: layout({
+      heading: 'Your presenter date changed',
+      paragraphs: [
+        `Hi${escapeHtml(name)}, your club director updated the featured presenter order at <strong>${escapeHtml(opts.clubName)}</strong>.`,
+        `You are no longer the featured presenter on <strong>${escapeHtml(opts.dateLabel)}</strong>. Your next date is on the presenter schedule.`,
+      ],
+      ctaLabel: 'View the presenter schedule',
+      ctaUrl: opts.url,
+    }),
+    text: textFooter(
+      `Hi${name}, your club director updated the featured presenter order at ${opts.clubName}.\n\nYou are no longer the featured presenter on ${opts.dateLabel}. Your next date is on the presenter schedule.\n\nPresenter schedule: ${opts.url}`,
+      true,
+    ),
+  };
+}
+
 // Sent to the club's directors when a member leaves the rotation.
 export function speakerDirectorAlertEmail(opts: {
   clubName: string;
