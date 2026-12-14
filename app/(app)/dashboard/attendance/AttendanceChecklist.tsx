@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Check, ScanLine } from 'lucide-react';
 import { setAttendanceAction } from '@/app/actions/attendance';
+import HeadshotImage from '@/components/HeadshotImage';
 
 export interface ChecklistRow {
   id: string;
@@ -113,17 +114,16 @@ export function AttendanceChecklist({
                 aria-pressed={present}
                 className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-muted/50"
               >
-                {row.headshot ? (
-                  <img
-                    src={row.headshot}
-                    alt=""
-                    className="h-9 w-9 flex-shrink-0 rounded-full object-cover"
-                  />
-                ) : (
-                  <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-                    {initials(row.name)}
-                  </span>
-                )}
+                <HeadshotImage
+                  src={row.headshot}
+                  alt=""
+                  className="h-9 w-9 flex-shrink-0 rounded-full object-cover"
+                  fallback={
+                    <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                      {initials(row.name)}
+                    </span>
+                  }
+                />
 
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-foreground">

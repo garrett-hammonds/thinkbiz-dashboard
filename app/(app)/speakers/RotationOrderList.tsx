@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CheckCircle2, GripVertical, Loader2, UserMinus } from 'lucide-react';
+import HeadshotImage from '@/components/HeadshotImage';
 
 export interface RotationMember {
   id: string;
@@ -31,14 +32,17 @@ function initials(name: string): string {
 }
 
 function Avatar({ member }: { member: RotationMember }) {
-  if (member.headshot) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={member.headshot} alt="" className="h-8 w-8 flex-shrink-0 rounded-full object-cover" />;
-  }
   return (
-    <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-      {initials(member.name)}
-    </span>
+    <HeadshotImage
+      src={member.headshot}
+      alt=""
+      className="h-8 w-8 flex-shrink-0 rounded-full object-cover"
+      fallback={
+        <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+          {initials(member.name)}
+        </span>
+      }
+    />
   );
 }
 

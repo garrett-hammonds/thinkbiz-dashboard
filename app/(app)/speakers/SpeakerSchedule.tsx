@@ -22,6 +22,7 @@ import {
 } from '@/app/actions/speakers';
 import { RotationOrderList } from './RotationOrderList';
 import { Modal } from '@/components/Modal';
+import HeadshotImage from '@/components/HeadshotImage';
 
 interface Member {
   id: string;
@@ -64,17 +65,21 @@ function initials(name: string): string {
 
 function Avatar({ member, size = 40 }: { member: Member; size?: number }) {
   const style = { width: size, height: size };
-  if (member.headshot) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={member.headshot} alt="" style={style} className="flex-shrink-0 rounded-full object-cover" />;
-  }
   return (
-    <span
+    <HeadshotImage
+      src={member.headshot}
+      alt=""
       style={style}
-      className="flex flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary"
-    >
-      {initials(member.name)}
-    </span>
+      className="flex-shrink-0 rounded-full object-cover"
+      fallback={
+        <span
+          style={style}
+          className="flex flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary"
+        >
+          {initials(member.name)}
+        </span>
+      }
+    />
   );
 }
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
 import { recordScanAction, type ScanResult } from '@/app/actions/attendance';
 import { isNative } from '@/lib/native/bridge';
+import HeadshotImage from '@/components/HeadshotImage';
 
 // Chromium ships BarcodeDetector natively; Safari/Firefox don't, so those
 // fall back to jsQR (dynamically imported — it never loads where the native
@@ -207,19 +208,20 @@ export function Scanner() {
                   : 'bg-red-600/95'
             }`}
           >
-            {result.headshot ? (
-              <img
-                src={result.headshot}
-                alt=""
-                className="h-12 w-12 flex-shrink-0 rounded-full border-2 border-white object-cover"
-              />
-            ) : result.success && !result.alreadyCheckedIn ? (
-              <CheckCircle2 className="h-8 w-8 flex-shrink-0" />
-            ) : result.success ? (
-              <AlertTriangle className="h-8 w-8 flex-shrink-0" />
-            ) : (
-              <XCircle className="h-8 w-8 flex-shrink-0" />
-            )}
+            <HeadshotImage
+              src={result.headshot}
+              alt=""
+              className="h-12 w-12 flex-shrink-0 rounded-full border-2 border-white object-cover"
+              fallback={
+                result.success && !result.alreadyCheckedIn ? (
+                  <CheckCircle2 className="h-8 w-8 flex-shrink-0" />
+                ) : result.success ? (
+                  <AlertTriangle className="h-8 w-8 flex-shrink-0" />
+                ) : (
+                  <XCircle className="h-8 w-8 flex-shrink-0" />
+                )
+              }
+            />
             <div className="min-w-0">
               {result.success ? (
                 <>
@@ -246,15 +248,12 @@ export function Scanner() {
           <ul className="mt-3 divide-y divide-gray-100">
             {checkedIn.map((entry, i) => (
               <li key={`${entry.name}-${i}`} className="flex items-center gap-3 py-2">
-                {entry.headshot ? (
-                  <img
-                    src={entry.headshot}
-                    alt=""
-                    className="h-8 w-8 flex-shrink-0 rounded-full object-cover"
-                  />
-                ) : (
-                  <CheckCircle2 className="h-5 w-5 flex-shrink-0 text-green-600" />
-                )}
+                <HeadshotImage
+                  src={entry.headshot}
+                  alt=""
+                  className="h-8 w-8 flex-shrink-0 rounded-full object-cover"
+                  fallback={<CheckCircle2 className="h-5 w-5 flex-shrink-0 text-green-600" />}
+                />
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">
                   {entry.name}
                 </span>

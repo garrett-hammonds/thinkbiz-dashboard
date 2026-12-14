@@ -24,6 +24,7 @@ import { removeMember } from '@/app/actions/removeMember';
 import { assignSeat } from '@/app/actions/seats';
 import { updateMemberDetails } from '@/app/actions/memberDetails';
 import { Modal } from '@/components/Modal';
+import HeadshotImage from '@/components/HeadshotImage';
 
 // An industry seat in the club. Seats drive the marketing website's Member
 // Directory: a member is listed there under the seat they hold.
@@ -488,19 +489,17 @@ function SummaryCard({
 }
 
 function Avatar({ name, headshot }: { name: string; headshot: string | null }) {
-  if (headshot) {
-    return (
-      <img
-        src={headshot}
-        alt={name}
-        className="h-10 w-10 flex-shrink-0 rounded-full object-cover"
-      />
-    );
-  }
   return (
-    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
-      {initials(name)}
-    </div>
+    <HeadshotImage
+      src={headshot}
+      alt={name}
+      className="h-10 w-10 flex-shrink-0 rounded-full object-cover"
+      fallback={
+        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+          {initials(name)}
+        </div>
+      }
+    />
   );
 }
 
