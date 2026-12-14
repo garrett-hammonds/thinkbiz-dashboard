@@ -27,6 +27,8 @@ export interface ScheduleEntry {
   member: ScheduleMember | null;
   skipped: boolean;
   skipNote: string | null;
+  // A director picked this date's presenter (it does not follow the rotation).
+  changed: boolean;
 }
 
 export interface ClubSchedule {
@@ -133,7 +135,7 @@ export async function getClubSchedule(
   // The schedule call also rolls the rotation forward, so read the order after.
   const rows = await fetchScheduleRows(admin, clubId, until);
 
-  const [{ data: rotation }, { data: skips }, { data: exclusions }] = await Promise.all([
+  const [{ data: rotation }, { data: skips }, { data: exclusions }, { data: pins }] = await Promise.all([
     admin.from('speaker_rotation').select('member_id, position').eq('club_id', clubId).order('position'),
     admin
       .from('speaker_rotation_skips')
@@ -142,7 +144,14 @@ export async function getClubSchedule(
       .gte('meeting_date', today)
       .lte('meeting_date', until),
     admin.from('speaker_rotation_exclusions').select('member_id').eq('club_id', clubId),
+    admin
+      .from('speaker_rotation_assignments')
+      .select('meeting_date')
+      .eq('club_id', clubId)
+      .gte('meeting_date', today)
+      .lte('meeting_date', until),
   ]);
+  const pinned = new Set((pins ?? []).map((p) => p.meeting_date as string));
 
   const ids = new Set<string>();
   for (const r of rotation ?? []) ids.add(r.member_id as string);
@@ -162,6 +171,7 @@ export async function getClubSchedule(
     member: members.get(r.member_id) ?? null,
     skipped: false,
     skipNote: null,
+    changed: pinned.has(r.meeting_date),
   }));
   for (const s of skips ?? []) {
     entries.push({
@@ -169,6 +179,7 @@ export async function getClubSchedule(
       member: null,
       skipped: true,
       skipNote: (s.note as string | null) ?? null,
+      changed: false,
     });
   }
   entries.sort((a, b) => a.date.localeCompare(b.date));

@@ -6,6 +6,7 @@ import {
   speakerReminderEmail,
   speakerReplacementEmail,
   speakerUnscheduledEmail,
+  speakerDateChangedEmail,
 } from '@/lib/email/templates';
 import {
   addDays,
@@ -235,13 +236,14 @@ export async function sendDueSpeakerReminders(): Promise<{ clubs: number; remind
 // if this week's reminder already went to someone who no longer presents at
 // the next meeting, remind the new presenter and tell the old one. Without
 // this, the member a director moved to the top never heard about it.
-export async function syncCurrentSpeakerReminder(clubId: string): Promise<void> {
+// Returns the members it notified.
+export async function syncCurrentSpeakerReminder(clubId: string): Promise<string[]> {
   const admin = createAdminClient();
   const today = todayCentral();
 
   const rows = await fetchScheduleRows(admin, clubId, addDays(today, 7));
   const next = rows[0];
-  if (!next || today < reminderDateFor(next.meeting_date) || today > next.meeting_date) return;
+  if (!next || today < reminderDateFor(next.meeting_date) || today > next.meeting_date) return [];
 
   const { data: sent } = await admin
     .from('speaker_rotation_reminders')
@@ -250,7 +252,7 @@ export async function syncCurrentSpeakerReminder(clubId: string): Promise<void> 
     .eq('meeting_date', next.meeting_date)
     .maybeSingle();
   // No reminder yet: the daily cron sends it to whoever is on top then.
-  if (!sent || sent.member_id === next.member_id) return;
+  if (!sent || sent.member_id === next.member_id) return [];
 
   // Claim the change so two quick edits do not both send.
   const { data: claimed } = await admin
@@ -260,7 +262,7 @@ export async function syncCurrentSpeakerReminder(clubId: string): Promise<void> 
     .eq('meeting_date', next.meeting_date)
     .eq('member_id', sent.member_id)
     .select('club_id');
-  if (!claimed || claimed.length === 0) return;
+  if (!claimed || claimed.length === 0) return [];
 
   const { data: club } = await admin
     .from('clubs')
@@ -320,4 +322,53 @@ export async function syncCurrentSpeakerReminder(clubId: string): Promise<void> 
     );
   }
   await Promise.allSettled(sends);
+  return [incoming?.id as string | undefined, outgoing?.id as string | undefined].filter(
+    (id): id is string => !!id,
+  );
+}
+
+// After a director trades two members' dates: tell each member their new
+// date. `skip` holds members who were already told (this week's reminder).
+export async function notifySpeakerDateTrade(opts: {
+  clubId: string;
+  changes: { memberId: string; oldDate: string | null; newDate: string }[];
+  skip?: string[];
+}): Promise<void> {
+  const admin = createAdminClient();
+  const today = todayCentral();
+  const changes = opts.changes.filter((c) => c.newDate >= today && !(opts.skip ?? []).includes(c.memberId));
+  if (changes.length === 0) return;
+
+  const [{ data: club }, { data: people }] = await Promise.all([
+    admin.from('clubs').select('name, display_name').eq('id', opts.clubId).maybeSingle(),
+    admin.from('members').select('id, first_name').in('id', changes.map((c) => c.memberId)),
+  ]);
+  const byId = new Map((people ?? []).map((p) => [p.id as string, p]));
+  const url = scheduleUrl();
+  const name = clubName(club);
+
+  await Promise.allSettled(
+    changes.map((c) => {
+      const person = byId.get(c.memberId);
+      if (!person) return Promise.resolve();
+      const newDateLabel = formatMeetingDate(c.newDate);
+      return dispatchNotifications({
+        category: 'speaker',
+        recipientMemberIds: [c.memberId],
+        push: {
+          title: 'Presenter schedule change',
+          body: `You are now the featured presenter on ${newDateLabel}.`,
+          url,
+          tag: `speaker-date-${opts.clubId}-${c.memberId}-${c.newDate}`,
+        },
+        email: speakerDateChangedEmail({
+          firstName: (person.first_name as string | null) ?? undefined,
+          clubName: name,
+          oldDateLabel: c.oldDate ? formatMeetingDate(c.oldDate) : null,
+          newDateLabel,
+          url,
+        }),
+      });
+    }),
+  );
 }

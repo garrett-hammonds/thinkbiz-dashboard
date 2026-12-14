@@ -8,10 +8,18 @@ import {
   Loader2,
   Mic,
   RotateCcw,
+  UserRoundPen,
   UserMinus,
   UserPlus,
 } from 'lucide-react';
-import { excludeSpeaker, includeSpeaker, reorderSpeakers, setSpeakerSkip } from '@/app/actions/speakers';
+import {
+  excludeSpeaker,
+  includeSpeaker,
+  reorderSpeakers,
+  resetSpeakerDate,
+  setSpeakerSkip,
+  swapSpeakerDate,
+} from '@/app/actions/speakers';
 import { RotationOrderList } from './RotationOrderList';
 import { Modal } from '@/components/Modal';
 
@@ -28,6 +36,7 @@ interface Entry {
   member: Member | null;
   skipped: boolean;
   skipNote: string | null;
+  changed: boolean;
 }
 
 function dateLabel(iso: string): string {
@@ -92,6 +101,8 @@ export function SpeakerSchedule({
   const [pendingExclude, setPendingExclude] = useState<Member | null>(null);
   const [pendingSkip, setPendingSkip] = useState<Entry | null>(null);
   const [skipNote, setSkipNote] = useState('');
+  const [pendingChange, setPendingChange] = useState<Entry | null>(null);
+  const [pick, setPick] = useState<string | null>(null);
 
   async function run(key: string, fn: () => Promise<{ success: boolean; message?: string }>) {
     if (busy) return;
@@ -111,6 +122,15 @@ export function SpeakerSchedule({
   const firstMeeting = entries.find((e) => !e.skipped)?.date ?? null;
   // Meeting date for each rotation position (position i = i-th real meeting).
   const slotDates = entries.filter((e) => !e.skipped).map((e) => e.date);
+  // Each member's next date in the schedule shown (changed dates included).
+  const nextDates: Record<string, string> = {};
+  for (const e of entries) {
+    if (e.member && !e.skipped && !(e.member.id in nextDates)) nextDates[e.member.id] = e.date;
+  }
+  // A member's next date other than `date` (where they go in a trade).
+  function otherDateFor(memberId: string, date: string): string | null {
+    return entries.find((e) => !e.skipped && e.member?.id === memberId && e.date !== date)?.date ?? null;
+  }
   const myNext = entries.find((e) => e.member?.id === viewerId);
 
   // Group the schedule by month for easier scanning.
@@ -175,11 +195,11 @@ export function SpeakerSchedule({
                   return (
                     <li
                       key={e.date}
-                      className={`flex items-center gap-4 border-b border-gray-50 px-5 py-3 last:border-0 ${
+                      className={`flex items-center gap-3 border-b border-gray-50 px-3 py-3 last:border-0 sm:gap-4 sm:px-5 ${
                         isMe ? 'bg-primary/5' : ''
                       }`}
                     >
-                      <div className="w-24 flex-shrink-0 text-sm font-semibold text-gray-700">
+                      <div className="w-14 flex-shrink-0 text-sm font-semibold text-gray-700 sm:w-24">
                         {dateLabel(e.date)}
                       </div>
                       {e.skipped ? (
@@ -200,8 +220,13 @@ export function SpeakerSchedule({
                                 <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-white">You</span>
                               )}
                               {isNext && (
-                                <span className="rounded-full bg-accent/30 px-2 py-0.5 text-xs font-bold text-gray-900">
+                                <span className="whitespace-nowrap rounded-full bg-accent/30 px-2 py-0.5 text-xs font-bold text-gray-900">
                                   Next meeting
+                                </span>
+                              )}
+                              {e.changed && (
+                                <span className="whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">
+                                  Changed
                                 </span>
                               )}
                             </span>
@@ -230,6 +255,21 @@ export function SpeakerSchedule({
                               Meeting is on
                             </button>
                           ) : (
+                            <div className="flex flex-col items-stretch gap-1.5 sm:flex-row sm:items-center">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPick(null);
+                                setPendingChange(e);
+                              }}
+                              disabled={!!busy || order.length < 2}
+                              title="Change who presents on this date"
+                              aria-label={`Change who presents on ${dateLabel(e.date)}`}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-muted disabled:opacity-60"
+                            >
+                              <UserRoundPen className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Change</span>
+                            </button>
                             <button
                               type="button"
                               onClick={() => {
@@ -243,6 +283,7 @@ export function SpeakerSchedule({
                               <CalendarOff className="h-3.5 w-3.5" />
                               <span className="hidden sm:inline">No meeting</span>
                             </button>
+                            </div>
                           )}
                         </div>
                       )}
@@ -259,6 +300,8 @@ export function SpeakerSchedule({
         <section className="rounded-xl border border-gray-100 bg-white p-5 shadow-card">
           <h2 className="text-lg font-bold text-foreground">Rotation order</h2>
           <p className="mt-1 text-sm text-gray-500">
+            To put a specific member on a specific date, use Change on that date in the schedule
+            above. The two members trade dates and both are notified.
             The list repeats from the top, and the person at the top presents at the next meeting. The
             day after each meeting the list moves up on its own. New members join at the end
             automatically. When a member leaves the club, everyone after them moves up one week, and
@@ -270,6 +313,7 @@ export function SpeakerSchedule({
           <RotationOrderList
             order={order}
             slotDates={slotDates}
+            nextDates={nextDates}
             disabled={!!busy}
             onSave={async (ids) => {
               const result = await reorderSpeakers(ids);
@@ -343,6 +387,108 @@ export function SpeakerSchedule({
           </div>
         </Modal>
       )}
+
+      {pendingChange && (() => {
+        const e = pendingChange;
+        const current = e.member;
+        const picked = pick ? order.find((m) => m.id === pick) ?? null : null;
+        const pickedOther = picked ? otherDateFor(picked.id, e.date) : null;
+        return (
+          <Modal
+            title={`Who presents on ${dateLabel(e.date)}?`}
+            onClose={() => !busy && setPendingChange(null)}
+          >
+            <p className="text-sm leading-relaxed text-gray-600">
+              Pick a member. They trade dates with{' '}
+              <span className="font-semibold text-foreground">{current?.name ?? 'the current presenter'}</span>, so
+              everyone still presents once and the rest of the schedule stays the same. Both members are
+              notified.
+            </p>
+            <ul className="mt-4 max-h-72 divide-y divide-gray-50 overflow-y-auto rounded-lg border border-gray-100">
+              {order.map((m) => {
+                const isCurrent = m.id === current?.id;
+                const selected = pick === m.id;
+                const next = otherDateFor(m.id, e.date);
+                return (
+                  <li key={m.id}>
+                    <button
+                      type="button"
+                      disabled={isCurrent || !!busy}
+                      onClick={() => setPick(m.id)}
+                      aria-pressed={selected}
+                      className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors disabled:cursor-default ${
+                        selected ? 'bg-primary/10' : isCurrent ? 'bg-muted/60' : 'hover:bg-muted'
+                      }`}
+                    >
+                      <Avatar member={m} size={32} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold text-foreground">{m.name}</span>
+                        <span className="block text-xs text-gray-500">
+                          {isCurrent ? 'Presenting on this date' : next ? `Now presents ${dateLabel(next)}` : 'Next turn is later'}
+                        </span>
+                      </span>
+                      {selected && <span className="text-xs font-bold text-primary">Selected</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {picked && (
+              <p className="mt-4 rounded-lg bg-muted/60 px-3 py-2 text-sm text-gray-700">
+                <span className="font-semibold text-foreground">{picked.name}</span> presents on {dateLabel(e.date)}.
+                {current && (
+                  <>
+                    {' '}
+                    <span className="font-semibold text-foreground">{current.name}</span> takes{' '}
+                    {pickedOther ? dateLabel(pickedOther) : `${picked.firstName || picked.name}'s next turn`}.
+                  </>
+                )}
+              </p>
+            )}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              {e.changed ? (
+                <button
+                  type="button"
+                  disabled={!!busy}
+                  onClick={async () => {
+                    await run(`reset-${e.date}`, () => resetSpeakerDate(e.date));
+                    setPendingChange(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline disabled:opacity-60"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Undo this change
+                </button>
+              ) : (
+                <span />
+              )}
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPendingChange(null)}
+                  disabled={!!busy}
+                  className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-muted disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!!busy || !picked}
+                  onClick={async () => {
+                    if (!picked) return;
+                    await run(`change-${e.date}`, () => swapSpeakerDate(e.date, picked.id));
+                    setPendingChange(null);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-secondary disabled:opacity-60"
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserRoundPen className="h-4 w-4" />}
+                  Change presenter
+                </button>
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
 
       {pendingSkip && (
         <Modal title="No meeting on this date?" onClose={() => !busy && setPendingSkip(null)}>

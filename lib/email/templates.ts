@@ -680,6 +680,35 @@ export function speakerUnscheduledEmail(opts: {
   };
 }
 
+// Sent to both members when a director trades their presenter dates.
+export function speakerDateChangedEmail(opts: {
+  firstName?: string;
+  clubName: string;
+  oldDateLabel: string | null;
+  newDateLabel: string;
+  url: string;
+}): RenderedEmail {
+  const name = opts.firstName ? ` ${opts.firstName}` : '';
+  const was = opts.oldDateLabel ? ` instead of ${opts.oldDateLabel}` : '';
+  return {
+    subject: `Schedule change: you now present on ${opts.newDateLabel}`,
+    html: layout({
+      heading: 'Your presenter date changed',
+      paragraphs: [
+        `Hi${escapeHtml(name)}, your club director updated the featured presenter schedule at <strong>${escapeHtml(opts.clubName)}</strong>.`,
+        `You are now the featured presenter on <strong>${escapeHtml(opts.newDateLabel)}</strong>${escapeHtml(was)}.`,
+        'If that date does not work for you, reach out to your club director so they can arrange a swap.',
+      ],
+      ctaLabel: 'View the presenter schedule',
+      ctaUrl: opts.url,
+    }),
+    text: textFooter(
+      `Hi${name}, your club director updated the featured presenter schedule at ${opts.clubName}.\n\nYou are now the featured presenter on ${opts.newDateLabel}${was}.\n\nIf that date does not work for you, reach out to your club director.\n\nPresenter schedule: ${opts.url}`,
+      true,
+    ),
+  };
+}
+
 // Sent to the club's directors when a member leaves the rotation.
 export function speakerDirectorAlertEmail(opts: {
   clubName: string;
