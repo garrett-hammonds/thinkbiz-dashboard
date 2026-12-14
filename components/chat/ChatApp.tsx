@@ -19,6 +19,7 @@ import { ReportMessageModal } from "./ReportMessageModal";
 import { ChannelMembersModal } from "./ChannelMembersModal";
 import type { ChatAttachment, ChatChannel, ChatMember, ChatMessage, ChatReaction, Me } from "./types";
 import { memberName } from "./types";
+import HeadshotImage from "@/components/HeadshotImage";
 
 const PAGE_SIZE = 50;
 
@@ -557,15 +558,13 @@ export function ChatApp({
   const channelIcon = (c: ChatChannel) => {
     if (c.is_dm) {
       const partner = c.dm_partner_id ? directoryMap.get(c.dm_partner_id) : undefined;
-      return partner?.member_headshot ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={partner.member_headshot}
+      return (
+        <HeadshotImage
+          src={partner?.member_headshot}
           alt=""
           className="h-5 w-5 shrink-0 rounded-full object-cover"
+          fallback={<User className="h-4 w-4 shrink-0 opacity-70" />}
         />
-      ) : (
-        <User className="h-4 w-4 shrink-0 opacity-70" />
       );
     }
     return c.club_id ? (

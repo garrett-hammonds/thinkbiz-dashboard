@@ -5,6 +5,7 @@ import { Pencil, Trash2, SmilePlus, Flag, Ban } from "lucide-react";
 import type { ChatMember, ChatMessage, Me } from "./types";
 import { memberName, REACTION_EMOJIS } from "./types";
 import { Attachments } from "./Attachments";
+import HeadshotImage from "@/components/HeadshotImage";
 
 type Props = {
   messages: ChatMessage[];
@@ -119,23 +120,20 @@ function dayLabel(iso: string) {
 }
 
 function Avatar({ member }: { member: ChatMember | undefined }) {
-  if (member?.member_headshot) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={member.member_headshot}
-        alt={memberName(member)}
-        className="h-9 w-9 shrink-0 rounded-full object-cover"
-      />
-    );
-  }
   const initials = member
     ? `${member.first_name?.[0] ?? ""}${member.last_name?.[0] ?? ""}`.toUpperCase()
     : "?";
   return (
-    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary/10 text-sm font-bold text-secondary">
-      {initials}
-    </div>
+    <HeadshotImage
+      src={member?.member_headshot}
+      alt={member ? memberName(member) : ""}
+      className="h-9 w-9 shrink-0 rounded-full object-cover"
+      fallback={
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary/10 text-sm font-bold text-secondary">
+          {initials}
+        </div>
+      }
+    />
   );
 }
 

@@ -22,6 +22,7 @@ import { createAdminClient } from '@/utils/supabase/admin';
 import { getDirectoryProfile, type DirectoryClub } from '@/utils/supabase/directory';
 import { canModerateMember } from '@/lib/chat/safety';
 import { ProfileActions } from '@/components/directory/ProfileActions';
+import HeadshotImage from '@/components/HeadshotImage';
 
 export const dynamic = 'force-dynamic';
 
@@ -212,18 +213,16 @@ export default async function DirectoryProfilePage({
         initialSuspended={!!suspension}
         header={
           <div className="flex flex-col items-center text-center">
-            {profile.member_headshot ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={profile.member_headshot}
-                alt={`${fullName} headshot`}
-                className="h-36 w-36 rounded-full object-cover ring-4 ring-white shadow-card"
-              />
-            ) : (
-              <span className="flex h-36 w-36 items-center justify-center rounded-full bg-primary/10 text-4xl font-bold text-primary ring-4 ring-white shadow-card">
-                {`${profile.first_name?.[0] ?? ''}${profile.last_name?.[0] ?? ''}`.toUpperCase()}
-              </span>
-            )}
+            <HeadshotImage
+              src={profile.member_headshot}
+              alt={`${fullName} headshot`}
+              className="h-36 w-36 rounded-full object-cover ring-4 ring-white shadow-card"
+              fallback={
+                <span className="flex h-36 w-36 items-center justify-center rounded-full bg-primary/10 text-4xl font-bold text-primary ring-4 ring-white shadow-card">
+                  {`${profile.first_name?.[0] ?? ''}${profile.last_name?.[0] ?? ''}`.toUpperCase()}
+                </span>
+              }
+            />
             <h1 className="mt-4 text-3xl font-bold leading-snug text-foreground">{fullName}</h1>
             {titleLine && <p className="mt-1 text-lg text-gray-500">{titleLine}</p>}
             {leadershipLabels.length > 0 && (

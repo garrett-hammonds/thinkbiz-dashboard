@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Search, Star } from 'lucide-react';
 import { toggleMemberStar } from '@/app/actions/directory';
 import type { DirectoryClub, DirectoryListMember } from '@/utils/supabase/directory';
+import HeadshotImage from '@/components/HeadshotImage';
 
 type Props = {
   members: DirectoryListMember[];
@@ -213,18 +214,16 @@ export function DirectoryClient({
                 className="relative rounded-xl border border-gray-100 bg-white shadow-card transition-all duration-200 hover:-translate-y-[2px] hover:shadow-card-hover"
               >
                 <Link href={`/directory/${m.id}`} className="flex items-start gap-4 p-5">
-                  {m.member_headshot ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={m.member_headshot}
-                      alt=""
-                      className="h-14 w-14 shrink-0 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-bold text-primary">
-                      {initialsOf(m)}
-                    </span>
-                  )}
+                  <HeadshotImage
+                    src={m.member_headshot}
+                    alt=""
+                    className="h-14 w-14 shrink-0 rounded-full object-cover"
+                    fallback={
+                      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-bold text-primary">
+                        {initialsOf(m)}
+                      </span>
+                    }
+                  />
                   <span className="min-w-0 pr-8">
                     <span className="block truncate font-bold text-foreground">
                       {m.first_name} {m.last_name}
