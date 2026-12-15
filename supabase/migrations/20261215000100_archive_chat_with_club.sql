@@ -98,7 +98,28 @@ BEGIN
     GROUP BY c.id;
   $fn$;
 
-  -- No new messages in an archived channel, from any client.
+  -- Message and reaction access (read, post, react) goes through
+  -- chat_can_access_channel(); same rule as before plus archived_at IS NULL,
+  -- so an archived channel's messages can't be read through the API either.
+  CREATE OR REPLACE FUNCTION chat_can_access_channel(ch uuid)
+  RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $fn$
+    SELECT EXISTS (
+      SELECT 1 FROM chat_channels c
+      WHERE c.id = ch
+        AND c.archived_at IS NULL
+        AND (
+          (c.is_dm AND chat_is_dm_participant(ch))
+          OR (NOT c.is_dm AND (
+            chat_is_admin()
+            OR (c.club_id IS NOT NULL AND c.club_id = chat_member_club())
+            OR (c.club_id IS NULL AND chat_is_dm_participant(ch))
+          ))
+        )
+    );
+  $fn$;
+
+  -- No new messages in an archived channel, from any client (service role
+  -- included, which RLS does not cover).
   CREATE OR REPLACE FUNCTION chat_block_archived_channel_post()
   RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $fn$
   BEGIN

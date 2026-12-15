@@ -49,7 +49,10 @@ BEGIN
      SET is_active = false, is_public = false
    WHERE id = ANY (canceled)
      AND current_club_id = wokc
-     AND is_active;
+     AND is_active
+     -- Only if still canceled and unseated when this runs.
+     AND subscription_status = 'canceled'
+     AND NOT EXISTS (SELECT 1 FROM club_seats s WHERE s.member_id = members.id);
 
   -- Free the movers' WOKC seats, then move them.
   UPDATE club_seats
