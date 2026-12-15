@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Hash, Lock, Plus, Compass, ArrowLeft, LogOut, User, Ban, Users, Trash2 } from "lucide-react";
+import { Hash, Lock, Plus, Compass, ArrowLeft, LogOut, User, Ban, Users, Trash2, MessageCircle } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import {
   createChannel,
@@ -10,6 +10,7 @@ import {
   notifyChatMessage,
 } from "@/app/actions/chat";
 import { setDmBlock } from "@/app/actions/chatSafety";
+import { openDirectMessage } from "@/app/actions/directory";
 import type { RealtimePostgresChangesPayload } from "@supabase/supabase-js";
 import { Modal } from "@/components/Modal";
 import { useReportChatUnread } from "@/components/nav/chatUnread";
@@ -17,6 +18,7 @@ import { MessageList } from "./MessageList";
 import { Composer } from "./Composer";
 import { ReportMessageModal } from "./ReportMessageModal";
 import { ChannelMembersModal } from "./ChannelMembersModal";
+import { NewDirectMessageModal } from "./NewDirectMessageModal";
 import type { ChatAttachment, ChatChannel, ChatMember, ChatMessage, ChatReaction, Me } from "./types";
 import { memberName } from "./types";
 import HeadshotImage from "@/components/HeadshotImage";
@@ -77,6 +79,10 @@ export function ChatApp({
   );
   const [showBrowse, setShowBrowse] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
+  // "+" opens a small menu (New direct message, and Create channel for
+  // directors/admins); New direct message opens the member picker.
+  const [showPlusMenu, setShowPlusMenu] = useState(false);
+  const [showNewDm, setShowNewDm] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   // Open channel whose members dialog is showing.
@@ -516,6 +522,58 @@ export function ChatApp({
     if (!next && activeIdRef.current) void loadMessages(activeIdRef.current);
   };
 
+  // "Send direct message" from a message's actions: switch to the existing
+  // DM with that member, or open (create) one and pull it into the list.
+  const [dmBusy, setDmBusy] = useState(false);
+  const canDirectMessage = (memberId: string) =>
+    !suspended &&
+    !activeChannel?.is_dm &&
+    memberId !== me.memberId &&
+    !blockedIds.has(memberId) &&
+    !blockedBy.has(memberId);
+
+  const handleDirectMessage = async (
+    memberId: string,
+    opts: { fromPicker?: boolean } = {}
+  ) => {
+    if (dmBusy) return;
+    // The picker works from anywhere, a DM included; message actions only
+    // offer it in channels. Blocks are checked either way (and on the server).
+    if (opts.fromPicker ? suspended || memberId === me.memberId : !canDirectMessage(memberId)) {
+      return;
+    }
+    const known = channelsRef.current.find(
+      (c) => c.is_dm && c.joined && c.dm_partner_id === memberId
+    );
+    if (known) {
+      selectChannel(known.id);
+      return;
+    }
+    setDmBusy(true);
+    try {
+      const result = await openDirectMessage(memberId);
+      if (!result.success) {
+        window.alert(result.message);
+        return;
+      }
+      const { channels: fresh, dmPartners } = await getMyChatChannels();
+      setChannels(fresh);
+      if (dmPartners.length > 0) {
+        setExtraMembers((prev) => {
+          const seen = new Set(prev.map((m) => m.id));
+          const added = dmPartners.filter((m) => !seen.has(m.id));
+          return added.length > 0 ? [...prev, ...added] : prev;
+        });
+      }
+      channelsRef.current = fresh;
+      selectChannel(result.channelId);
+    } catch {
+      window.alert("Could not open the conversation. Please try again.");
+    } finally {
+      setDmBusy(false);
+    }
+  };
+
   const handleToggleBlock = () => {
     if (dmPartnerId) void setBlock(dmPartnerId, !iBlockedPartner);
   };
@@ -624,15 +682,60 @@ export function ChatApp({
       >
         <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
           <h2 className="text-base font-bold text-foreground">Member Chat</h2>
-          {canCreate && (
-            <button
-              onClick={() => setShowCreate(true)}
-              title="Create channel"
-              className="rounded-lg p-1.5 text-primary transition-colors hover:bg-primary/10"
-            >
-              <Plus className="h-5 w-5" />
-            </button>
-          )}
+          {!suspended || canCreate ? (
+            <div className="relative">
+              <button
+                onClick={() => setShowPlusMenu((v) => !v)}
+                title="New conversation"
+                aria-label="New conversation"
+                aria-haspopup="menu"
+                aria-expanded={showPlusMenu}
+                className="rounded-lg p-1.5 text-primary transition-colors hover:bg-primary/10"
+              >
+                <Plus className="h-5 w-5" />
+              </button>
+              {showPlusMenu && (
+                <>
+                  <div
+                    className="fixed inset-0 z-10"
+                    aria-hidden="true"
+                    onClick={() => setShowPlusMenu(false)}
+                  />
+                  <div
+                    role="menu"
+                    className="absolute right-0 top-full z-20 mt-1 w-52 overflow-hidden rounded-lg border border-gray-100 bg-white py-1 shadow-card"
+                  >
+                    {!suspended && (
+                      <button
+                        role="menuitem"
+                        onClick={() => {
+                          setShowPlusMenu(false);
+                          setShowNewDm(true);
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-foreground hover:bg-muted"
+                      >
+                        <MessageCircle className="h-4 w-4 text-gray-500" aria-hidden="true" />
+                        New direct message
+                      </button>
+                    )}
+                    {canCreate && (
+                      <button
+                        role="menuitem"
+                        onClick={() => {
+                          setShowPlusMenu(false);
+                          setShowCreate(true);
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-foreground hover:bg-muted"
+                      >
+                        <Hash className="h-4 w-4 text-gray-500" aria-hidden="true" />
+                        Create a channel
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          ) : null}
         </div>
 
         <div className="flex-1 overflow-y-auto p-2">
@@ -767,6 +870,8 @@ export function ChatApp({
               onToggleReaction={handleToggleReaction}
               onReport={setReportFor}
               onBlock={(memberId) => void setBlock(memberId, true)}
+              canDirectMessage={canDirectMessage}
+              onDirectMessage={(memberId) => void handleDirectMessage(memberId)}
             />
 
             {suspended ? (
@@ -845,6 +950,16 @@ export function ChatApp({
           isAdmin={me.isAdmin}
           onClose={() => setMembersFor(null)}
           onAdded={handleMembersAdded}
+        />
+      )}
+
+      {showNewDm && (
+        <NewDirectMessageModal
+          onClose={() => setShowNewDm(false)}
+          onPick={(memberId) => {
+            setShowNewDm(false);
+            void handleDirectMessage(memberId, { fromPicker: true });
+          }}
         />
       )}
 
