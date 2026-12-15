@@ -32,8 +32,13 @@ DECLARE
     'add749b0-7064-4e26-b465-a64756d42b47'
   ];
 BEGIN
-  IF to_regclass('public.clubs') IS NULL
-     OR NOT EXISTS (SELECT 1 FROM clubs WHERE id = wokc AND archived_at IS NULL)
+  -- Separate checks: a single IF would plan the clubs lookups even when the
+  -- table is missing (preview branches) and fail there.
+  IF to_regclass('public.clubs') IS NULL THEN
+    RAISE NOTICE 'merge_wokc_into_nw_okc skipped: clubs not present';
+    RETURN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM clubs WHERE id = wokc AND archived_at IS NULL)
      OR NOT EXISTS (SELECT 1 FROM clubs WHERE id = nwokc AND archived_at IS NULL) THEN
     RAISE NOTICE 'merge_wokc_into_nw_okc skipped: clubs not present or already merged';
     RETURN;
