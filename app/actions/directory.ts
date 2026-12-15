@@ -53,16 +53,20 @@ export async function toggleMemberStar(
   return { success: true };
 }
 
-// Opens (or creates) the 1:1 DM channel with another member, then lands the
-// caller in that conversation. DM channels are ordinary chat channels with
-// is_dm=true and exactly two membership rows; dm_key (sorted id pair) makes
-// the conversation unique per pair, so a concurrent create from the other side
-// resolves to the same channel.
-export async function startDirectMessage(targetMemberId: string): Promise<void> {
+type DmResult =
+  | { ok: true; channelId: string }
+  | { ok: false; reason: 'auth' | 'invalid' | 'blocked' | 'error' };
+
+// Opens (or creates) the 1:1 DM channel between the caller and another
+// member. DM channels are ordinary chat channels with is_dm=true and exactly
+// two membership rows; dm_key (sorted id pair) makes the conversation unique
+// per pair, so a concurrent create from the other side resolves to the same
+// channel. A DM block in either direction means no conversation.
+async function openDmChannel(targetMemberId: string): Promise<DmResult> {
   const target = (targetMemberId || '').trim();
   const member = await requireActiveMember();
-  if (!member) redirect('/access-denied');
-  if (!target || target === member.id) redirect('/directory');
+  if (!member) return { ok: false, reason: 'auth' };
+  if (!target || target === member.id) return { ok: false, reason: 'invalid' };
 
   const admin = createAdminClient();
 
@@ -72,10 +76,10 @@ export async function startDirectMessage(targetMemberId: string): Promise<void> 
     .eq('id', target)
     .eq('is_active', true)
     .maybeSingle();
-  if (!targetMember) redirect('/directory');
+  if (!targetMember) return { ok: false, reason: 'invalid' };
 
-  // A DM block (either direction) means no conversation. The profile hides the
-  // Message button in that case; this is the server-side backstop.
+  // Server-side backstop: the profile and chat hide the Message option when
+  // either member has blocked the other.
   const { data: block } = await admin
     .from('member_dm_blocks')
     .select('blocker_id')
@@ -84,7 +88,7 @@ export async function startDirectMessage(targetMemberId: string): Promise<void> 
     )
     .limit(1)
     .maybeSingle();
-  if (block) redirect(`/directory/${target}`);
+  if (block) return { ok: false, reason: 'blocked' };
 
   const dmKey = [member.id, target].sort().join(':');
 
@@ -114,8 +118,8 @@ export async function startDirectMessage(targetMemberId: string): Promise<void> 
       // Unique violation on dm_key: the other member created it first. Fall
       // through to the re-select; anything else is a real failure.
       if (createError.code !== '23505') {
-        console.error('[startDirectMessage] channel insert failed:', createError);
-        redirect('/directory');
+        console.error('[openDmChannel] channel insert failed:', createError);
+        return { ok: false, reason: 'error' };
       }
       const { data: raced } = await admin
         .from('chat_channels')
@@ -128,7 +132,7 @@ export async function startDirectMessage(targetMemberId: string): Promise<void> 
     }
   }
 
-  if (!channelId) redirect('/directory');
+  if (!channelId) return { ok: false, reason: 'error' };
 
   // Both participants get membership rows (read-state). Idempotent, and the
   // upsert repairs a half-created pair from an interrupted earlier attempt.
@@ -141,9 +145,92 @@ export async function startDirectMessage(targetMemberId: string): Promise<void> 
     { onConflict: 'channel_id,member_id', ignoreDuplicates: true },
   );
   if (memberError) {
-    console.error('[startDirectMessage] membership upsert failed:', memberError);
-    redirect('/directory');
+    console.error('[openDmChannel] membership upsert failed:', memberError);
+    return { ok: false, reason: 'error' };
   }
 
-  redirect(`/chat?channel=${channelId}`);
+  return { ok: true, channelId };
+}
+
+// Directory profile "Message" button: opens the DM, then lands the caller in
+// that conversation.
+export async function startDirectMessage(targetMemberId: string): Promise<void> {
+  const result = await openDmChannel(targetMemberId);
+  if (result.ok) redirect(`/chat?channel=${result.channelId}`);
+  if (result.reason === 'auth') redirect('/access-denied');
+  if (result.reason === 'blocked') redirect(`/directory/${(targetMemberId || '').trim()}`);
+  redirect('/directory');
+}
+
+// Chat "Send direct message" option (tapping a name in a channel): opens the
+// DM and returns its id so the chat screen can switch to it in place.
+export async function openDirectMessage(
+  targetMemberId: string,
+): Promise<{ success: true; channelId: string } | { success: false; message: string }> {
+  const result = await openDmChannel(targetMemberId);
+  if (result.ok) return { success: true, channelId: result.channelId };
+  const message =
+    result.reason === 'blocked'
+      ? 'You cannot send direct messages to this member.'
+      : result.reason === 'auth'
+        ? 'Your membership does not allow direct messages right now.'
+        : 'Could not open the conversation. Please try again.';
+  return { success: false, message };
+}
+
+// Members the caller can start a DM with (chat "+" > New direct message):
+// every active member except themselves and anyone on either side of a DM
+// block. Directory visibility is platform-wide, so this spans all clubs.
+export async function getDirectMessageCandidates(): Promise<
+  | {
+      success: true;
+      members: {
+        id: string;
+        first_name: string;
+        last_name: string;
+        member_headshot: string | null;
+        club_label: string | null;
+      }[];
+    }
+  | { success: false; message: string }
+> {
+  const member = await requireActiveMember();
+  if (!member) return { success: false, message: 'Not authenticated' };
+
+  const admin = createAdminClient();
+  const [{ data: active }, { data: clubs }, { data: blocks }] = await Promise.all([
+    admin
+      .from('members')
+      .select('id, first_name, last_name, member_headshot, current_club_id')
+      .eq('is_active', true),
+    admin.from('clubs').select('id, name, display_name'),
+    admin
+      .from('member_dm_blocks')
+      .select('blocker_id, blocked_id')
+      .or(`blocker_id.eq.${member.id},blocked_id.eq.${member.id}`),
+  ]);
+
+  const excluded = new Set<string>([member.id]);
+  for (const b of blocks ?? []) {
+    excluded.add(b.blocker_id as string);
+    excluded.add(b.blocked_id as string);
+  }
+  const clubLabel = new Map(
+    (clubs ?? []).map((c) => [c.id as string, (c.display_name || c.name || null) as string | null]),
+  );
+
+  const members = (active ?? [])
+    .filter((m) => !excluded.has(m.id as string))
+    .map((m) => ({
+      id: m.id as string,
+      first_name: (m.first_name as string) ?? '',
+      last_name: (m.last_name as string) ?? '',
+      member_headshot: (m.member_headshot as string | null) ?? null,
+      club_label: m.current_club_id ? clubLabel.get(m.current_club_id as string) ?? null : null,
+    }))
+    .sort((a, b) =>
+      `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`),
+    );
+
+  return { success: true, members };
 }

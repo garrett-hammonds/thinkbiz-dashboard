@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Pencil, Trash2, SmilePlus, Flag, Ban } from "lucide-react";
+import { Pencil, Trash2, SmilePlus, Flag, Ban, MessageCircle } from "lucide-react";
 import type { ChatMember, ChatMessage, Me } from "./types";
 import { memberName, REACTION_EMOJIS } from "./types";
 import { Attachments } from "./Attachments";
@@ -21,6 +21,10 @@ type Props = {
   onToggleReaction: (messageId: string, emoji: string) => void;
   onReport: (message: ChatMessage) => void;
   onBlock: (memberId: string) => void;
+  // Whether the "Send direct message" action shows for a sender (hidden in
+  // DMs, for yourself, and when either member has blocked the other).
+  canDirectMessage: (memberId: string) => boolean;
+  onDirectMessage: (memberId: string) => void;
 };
 
 const MENTION_TOKEN = /<@([0-9a-fA-F-]{36})>/g;
@@ -151,6 +155,8 @@ export function MessageList({
   onToggleReaction,
   onReport,
   onBlock,
+  canDirectMessage,
+  onDirectMessage,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -385,6 +391,19 @@ export function MessageList({
                         className="rounded p-1.5 text-gray-500 hover:bg-muted hover:text-foreground"
                       >
                         <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
+                    {!isMine && canDirectMessage(m.member_id) && (
+                      <button
+                        onClick={() => {
+                          setActionsFor(null);
+                          onDirectMessage(m.member_id);
+                        }}
+                        title={`Send direct message to ${sender?.first_name || "this member"}`}
+                        aria-label={`Send direct message to ${sender?.first_name || "this member"}`}
+                        className="rounded p-1.5 text-gray-500 hover:bg-muted hover:text-foreground"
+                      >
+                        <MessageCircle className="h-4 w-4" />
                       </button>
                     )}
                     {!isMine && (
