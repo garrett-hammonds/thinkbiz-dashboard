@@ -77,6 +77,19 @@ export async function submitApplicationAction(
         return { success: false, message: lengthError };
     }
 
+    // The club must be a live, real club: not archived and not the App Store
+    // review club. The form only lists those, but this endpoint is public.
+    // ('*' so this still works before the is_demo column exists.)
+    const { data: club } = await createAdminClient()
+        .from('clubs')
+        .select('*')
+        .eq('id', formData.clubId)
+        .is('archived_at', null)
+        .maybeSingle();
+    if (!club || club.is_demo) {
+        return { success: false, message: 'Please pick one of the clubs in the list.' };
+    }
+
     // The seat must be an open seat of the chosen club. The form only lists
     // those, but this endpoint is public, so check again here.
     const seatId = (formData.seatId || '').trim() || null;
