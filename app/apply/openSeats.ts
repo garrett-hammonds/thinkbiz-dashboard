@@ -13,20 +13,22 @@ export interface OpenSeatOption {
 // Runs on the service-role client because anon can only read seats of public
 // clubs (club_seats RLS), and applicants can also apply to private clubs. It
 // returns nothing but the seat id and industry name of open seats in a
-// non-archived club, so no member data leaves the server.
+// non-archived, non-demo club, so no member data leaves the server.
 export async function getOpenSeats(clubId: string): Promise<OpenSeatOption[]> {
   const id = (clubId || '').trim();
   if (!id) return [];
 
   const admin = createAdminClient();
 
+  // '*' so this still works before the is_demo column exists.
   const { data: club } = await admin
     .from('clubs')
-    .select('id')
+    .select('*')
     .eq('id', id)
     .is('archived_at', null)
     .maybeSingle();
-  if (!club) return [];
+  // The App Store review club takes no applications.
+  if (!club || club.is_demo) return [];
 
   const { data: seats, error } = await admin
     .from('club_seats')

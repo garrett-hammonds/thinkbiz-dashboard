@@ -8,7 +8,7 @@ import { isNative } from '@/lib/native/bridge';
 import { useIsNative } from '@/lib/native/useIsNative';
 import { createClient } from '../../utils/supabase/client';
 import { Turnstile } from '@/components/Turnstile';
-import { CLUB_PICKER_FIELDS, clubOptionLabel, sortClubOptions, type ClubPickerOption } from '@/utils/clubLabel';
+import { clubOptionLabel, sortClubOptions, type ClubPickerOption } from '@/utils/clubLabel';
 
 const CAPTCHA_ENABLED = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -90,9 +90,13 @@ export default function ApplyPage() {
     useEffect(() => {
         const fetchClubs = async () => {
             const supabase = createClient();
-            const { data, error } = await supabase.from('clubs').select(CLUB_PICKER_FIELDS).is('archived_at', null);
+            // '*' rather than the picker fields plus is_demo, so the picker
+            // keeps working if this deploys before the is_demo migration runs.
+            const { data: rows, error } = await supabase.from('clubs').select('*').is('archived_at', null);
+            // The App Store review club is not a real club: leave it out.
+            const data = rows ? (rows as (ClubPickerOption & { is_demo?: boolean | null })[]).filter((c) => !c.is_demo) : null;
             if (data) {
-                setClubs(sortClubOptions(data as ClubPickerOption[]));
+                setClubs(sortClubOptions(data));
             } else if (error) {
                 console.error('Error fetching clubs:', error);
             }
@@ -101,7 +105,7 @@ export default function ApplyPage() {
             // Links can pre-pick a club and seat: /apply?club=<id>&seat=<id>.
             const params = new URLSearchParams(window.location.search);
             const club = params.get('club');
-            if (club && (data as ClubPickerOption[] | null)?.some((c) => c.id === club)) {
+            if (club && data?.some((c) => c.id === club)) {
                 setFormData(prev => ({ ...prev, clubId: club }));
                 await loadSeats(club, params.get('seat') || '');
             }
