@@ -14,7 +14,9 @@ export function reportClientError(error: Error & { digest?: string }, boundary: 
       name: error && error.name,
       digest: error && error.digest,
       stack: error && error.stack ? String(error.stack).slice(0, 2000) : undefined,
-      path: window.location.pathname + window.location.search,
+      // Path only: query strings can carry one-time tokens (e.g. token_hash
+      // on /auth/confirm) that must never reach the logs.
+      path: window.location.pathname,
       userAgent: navigator.userAgent,
       native: !!(window as { Capacitor?: unknown }).Capacitor,
     });
