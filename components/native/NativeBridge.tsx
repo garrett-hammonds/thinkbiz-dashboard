@@ -16,6 +16,15 @@ import {
 import { enrollNativePush, ensurePushChannel, syncNativeToken } from '@/lib/native/push';
 import { markAppSeen } from '@/app/actions/appSeen';
 
+// The last launch link whose page opened. Session storage ends with the app
+// process, exactly as the shell's own copy of the launch link does.
+const HANDLED_LINK_KEY = 'thinkbiz.handledLink';
+
+// How long a return to the foreground waits for a link or notification tap
+// before refreshing, and how long a page change holds refreshes off.
+const REFRESH_DELAY_MS = 500;
+const LEAVING_MS = 5000;
+
 // Mounted once from the root layout. In a browser it renders nothing and does
 // nothing. Inside the Capacitor shell it wires the native events the pages
 // rely on: notification taps, universal links and the custom-scheme return,
@@ -56,6 +65,25 @@ export default function NativeBridge() {
     }
     getPlugin('SplashScreen')?.hide().catch(() => undefined);
 
+    // Opening a link or tapping a notification also brings the app to the
+    // foreground, which refreshes the page. On iOS the page change cancels that
+    // refresh, and Next answers a failed refresh by reloading the old page, so
+    // the member stayed where they were (often /login). The refresh therefore
+    // waits a moment and gives way to a page change.
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let leavingUntil = 0;
+    function goTo(target: string) {
+      clearTimeout(refreshTimer);
+      leavingUntil = Date.now() + LEAVING_MS;
+      window.location.assign(target);
+    }
+    function refreshSoon() {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        if (Date.now() >= leavingUntil) router.refresh();
+      }, REFRESH_DELAY_MS);
+    }
+
     // Route an incoming URL (universal link, custom scheme) inside the app.
     function handleUrl(raw: string | undefined | null) {
       if (!raw) return;
@@ -71,20 +99,31 @@ export default function NativeBridge() {
         // the page the flow asked for (or re-render the current one).
         getPlugin('Browser')?.close().catch(() => undefined);
         const to = url.searchParams.get('to');
-        if (to && to.startsWith('/') && !to.startsWith('//')) window.location.assign(to);
+        if (to && to.startsWith('/') && !to.startsWith('//')) goTo(to);
         else router.refresh();
         return;
       }
       if (url.origin === window.location.origin) {
         const target = url.pathname + url.search + url.hash;
         const current = window.location.pathname + window.location.search + window.location.hash;
-        if (target !== current) window.location.assign(target);
+        if (target !== current) goTo(target);
+        else sessionStorage.setItem(HANDLED_LINK_KEY, raw); // arrived
       }
     }
 
     const app = getPlugin('App');
     if (app) {
-      app.getLaunchUrl().then((r) => handleUrl(r?.url)).catch(() => undefined);
+      // The shell keeps returning the last link it was opened with until the app
+      // is closed, and this runs on every full page load. Keep following it
+      // until its page has opened (a redirect to /login can win the first
+      // try), then stop, or later loads would jump back to a spent link.
+      app
+        .getLaunchUrl()
+        .then((r) => {
+          if (!r?.url || sessionStorage.getItem(HANDLED_LINK_KEY) === r.url) return;
+          handleUrl(r.url);
+        })
+        .catch(() => undefined);
       Promise.resolve(app.addListener('appUrlOpen', (e) => handleUrl(e.url))).then((h) =>
         handles.push(h),
       );
@@ -99,7 +138,7 @@ export default function NativeBridge() {
       // app was backgrounded, shows without a manual reload.
       Promise.resolve(
         app.addListener('appStateChange', ({ isActive }) => {
-          if (isActive) router.refresh();
+          if (isActive) refreshSoon();
         }),
       ).then((h) => handles.push(h));
     }
@@ -122,7 +161,7 @@ export default function NativeBridge() {
         push.addListener('notificationActionPerformed', ({ notification }) => {
           const target = inAppPath(notification.data?.url, appOrigins) || '/dashboard';
           const current = window.location.pathname + window.location.search + window.location.hash;
-          if (target !== current) window.location.assign(target);
+          if (target !== current) goTo(target);
         }),
       ).then((h) => handles.push(h));
 
@@ -184,6 +223,7 @@ export default function NativeBridge() {
     document.addEventListener('click', onClick, true);
 
     return () => {
+      clearTimeout(refreshTimer);
       document.removeEventListener('click', onClick, true);
       handles.forEach((h) => Promise.resolve(h.remove()).catch(() => undefined));
       delete root.dataset.native;

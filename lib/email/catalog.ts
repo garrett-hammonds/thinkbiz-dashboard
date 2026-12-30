@@ -48,7 +48,7 @@ export interface CatalogEmail {
 }
 
 const SAMPLE_SITE = 'https://app.thinkbiz.solutions';
-const SAMPLE_LINK = `${SAMPLE_SITE}/auth/confirm?token=sample`;
+const SAMPLE_LINK = `${SAMPLE_SITE}/confirm?token=sample`;
 
 export const EMAIL_CATALOG: CatalogEmail[] = [
   {

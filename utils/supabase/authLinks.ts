@@ -20,6 +20,9 @@ import { type SupabaseClient } from '@supabase/supabase-js';
 // GET gets spent by the first automated GET that touches the link (email
 // scanners, antivirus, Gmail link-prefetch, chat link previews), leaving the
 // real member with "link expired or already used". The button gate prevents that.
+//
+// Emails link to /confirm, the same page on a path the iOS app does not claim,
+// so the link opens in the browser. See app/confirm/page.tsx.
 
 type OtpType = 'invite' | 'magiclink' | 'recovery';
 
@@ -29,7 +32,7 @@ type OtpType = 'invite' | 'magiclink' | 'recovery';
 // sent to "Forgot password"). It grants nothing on its own.
 function callbackUrl(tokenHash: string, type: OtpType, next: string, email: string): string {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-  const url = new URL(`${siteUrl}/auth/confirm`);
+  const url = new URL(`${siteUrl}/confirm`);
   url.searchParams.set('token_hash', tokenHash);
   url.searchParams.set('type', type);
   url.searchParams.set('next', next);
